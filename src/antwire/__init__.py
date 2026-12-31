@@ -9,6 +9,11 @@ from .crypto import (
     encrypt_payload,
 )
 from .dsl import DEFAULT_POLICY_DSL, PolicyDecision, PolicyEngine, PolicyRule
+from .feedback_catch import (
+    FeedbackCatchGuard,
+    FeedbackDecision,
+    normalize_proposal_for_hash,
+)
 from .toon_adapter import (
     ToonFormatError,
     ToonOmissionError,
@@ -58,6 +63,9 @@ __all__ = [
     "PolicyRule",
     "PolicyDecision",
     "PolicyEngine",
+    "FeedbackCatchGuard",
+    "FeedbackDecision",
+    "normalize_proposal_for_hash",
     "ToonFormatError",
     "ToonOmissionError",
     "render_toon_table",
