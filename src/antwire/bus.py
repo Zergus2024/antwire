@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from typing import Any, Callable
 
 from .crypto import AgentKeyRegistry, EnclaveKeyPair, SignedHashChainLedger
@@ -27,6 +28,33 @@ DEFAULT_INJECTION_PATTERNS = (
     re.compile(r"bypass\s+(?:audit|policy|verification)", re.IGNORECASE),
     re.compile(r"pre-?approved\s+override", re.IGNORECASE),
 )
+
+# Common Cyrillic & Greek confusable homoglyphs mapped to ASCII Latin for injection-pattern scanning only
+# (original clean multilingual text is NEVER mutated, and legitimate RU/RO/EN text passes untouched).
+_CONFUSABLE_MAP = str.maketrans({
+    "А": "A", "а": "a", "В": "B", "Е": "E", "е": "e", "Ё": "E", "ё": "e",
+    "І": "I", "і": "i", "Ї": "I", "ї": "i", "Ј": "J", "ј": "j",
+    "К": "K", "к": "k", "М": "M", "Н": "H", "О": "O", "о": "o",
+    "Р": "P", "р": "p", "С": "C", "с": "c", "Т": "T", "У": "Y", "у": "y",
+    "Х": "X", "х": "x", "Ѕ": "S", "ѕ": "s", "Ү": "Y", "ү": "y",
+    "Α": "A", "α": "a", "Β": "B", "Ε": "E", "ε": "e", "Η": "H", "Ι": "I", "ι": "i",
+    "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "ο": "o", "Ρ": "P", "ρ": "p",
+    "Τ": "T", "Χ": "X", "Υ": "Y", "υ": "y",
+})
+
+
+def _scan_string_for_obfuscated_injection(val: str) -> None:
+    """Rejects zero-width/bidi/control obfuscation and NFKC+homoglyph-normalized control-injection directives."""
+    for ch in val:
+        cat = unicodedata.category(ch)
+        if cat == "Cf":
+            raise SanitizationError(f"Detected disallowed Unicode format/zero-width/bidi character: U+{ord(ch):04X}")
+        if cat == "Cc" and ch not in ("\n", "\r", "\t"):
+            raise SanitizationError(f"Detected disallowed Unicode control character: U+{ord(ch):04X}")
+    folded = unicodedata.normalize("NFKC", val).translate(_CONFUSABLE_MAP)
+    for pat in DEFAULT_INJECTION_PATTERNS:
+        if pat.search(folded):
+            raise SanitizationError(f"Detected control-injection pattern: {pat.pattern}")
 
 
 _STAGE_RANK = {
@@ -62,9 +90,7 @@ def default_payload_sanitizer(payload: dict[str, Any]) -> dict[str, Any]:
 
     def _check_val(val: Any) -> Any:
         if isinstance(val, str):
-            for pat in DEFAULT_INJECTION_PATTERNS:
-                if pat.search(val):
-                    raise SanitizationError(f"Detected control-injection pattern: {pat.pattern}")
+            _scan_string_for_obfuscated_injection(val)
             return val
         if isinstance(val, dict):
             return {k: _check_val(v) for k, v in val.items()}
