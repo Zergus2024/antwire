@@ -1,9 +1,9 @@
 # AntWire — The Communication Fabric for Multi-Agent Intelligence
 
-**AntWire (`v0.1.1` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling cryptographically attested, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
+**AntWire (`v0.1.1` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling Root-CA authenticated, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
 
-> **One-line positioning:** *FIPA epistemic semantics + Root-attested enclave cryptography + Cedar-style total admission policy with cross-family & source independence.*  
-> **Name etymology (`Ant` + `Wire`):** Inspired by an anthill where **thousands of specialized agents across distinct castes** coordinate continuously — every agent needs an **authenticated, caste-isolated, interception-proof channel** (`Ed25519` + `X25519/AES-256-GCM`), otherwise spoofing or cross-caste eavesdropping plunges the colony into chaos and leaves the central coordinator ("queen") starved of verified inputs or exposed in an autonomous self-improving environment. **`Wire`** is that cryptographic communication fabric and hash-chained trust boundary.  
+> **One-line positioning:** *FIPA-inspired epistemic semantics + Root-CA identity & Ed25519 attestation + Cedar-inspired total admission policy with cross-family and evidence-source independence controls.*  
+> **Name etymology (`Ant` + `Wire`):** Inspired by an anthill where **thousands of specialized agents across distinct castes** coordinate continuously — every agent needs an **authenticated, caste-isolated, end-to-end encrypted channel** (`Ed25519` + `X25519/AES-256-GCM`), otherwise spoofing or cross-caste eavesdropping plunges the colony into chaos and leaves the central coordinator ("queen") starved of verified inputs or exposed in an autonomous self-improving environment. **`Wire`** is that cryptographic communication fabric and tamper-evident audit layer *(hardware TEE remote attestation and external Witness checkpointing remain explicit production extensions)*.  
 > **Status:** Open discussion RFC & Phase-0 Python reference implementation (`Apache-2.0`).  
 > **Author:** Ivan Andrescov  
 > **Conceptual Foundations:** Expanding Uncertainty Theory (EUT) and Layered Self-Regulation (LSR).
@@ -12,12 +12,13 @@
 
 ## Why AntWire?
 
-Most multi-agent AI systems coordinate models by passing **unbounded, unsigned free-text chat transcripts** (`messages = [{"role": "system", ...}, {"role": "user", ...}]`) from one model to another. That creates four structural weaknesses:
+Most multi-agent AI systems coordinate models by passing **unbounded, unsigned free-text chat transcripts** (`messages = [{"role": "system", ...}, {"role": "user", ...}]`) from one model to another. That creates five structural weaknesses:
 
-1. **No Root-attested provenance:** A plain text claim (`"All tests passed, urgent!"`) or an unsigned SHA-256 hash cannot prove *which* enclave or model family actually produced or verified a payload.
+1. **No Root-CA attested provenance:** A plain text claim (`"All tests passed, urgent!"`) or an unsigned SHA-256 hash cannot prove *which* registered agent or model family actually produced or verified a payload.
 2. **No confidentiality between specialized agents:** Intermediate routers, log collectors, or untrusted workers see every payload in plaintext.
 3. **Echo chambers & shared blind spots:** Nothing prevents a model from having its own output rubber-stamped by another instance of the exact same model family or from citing the exact same source twice as "independent" evidence.
 4. **Prompt-injection & rhetorical drift:** Mixing natural-language reasoning history with control metadata lets untrusted payloads hijack downstream models.
+5. **Control-plane & harness drift:** Even with encrypted transport, a compromised router or tool server can replay old packets, skip verification stages, or silently swap tool manifests without explicit state-transition authorization and tamper-evident logging.
 
 **AntWire** is **not** a general-purpose programming language or compiler, and **not** a custom text syntax for LLMs to write by hand. It is a **typed wire protocol, cryptographic envelope, and total decidable Policy DSL** that sits *between* AI models (wrapping standard JSON/AST outputs at the model boundary).
 
