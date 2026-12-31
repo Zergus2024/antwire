@@ -1,6 +1,6 @@
 """Programmatic claim verifier for AntWire v0.1.1 README & benchmark reports.
 
-Reads the 6 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 7 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -110,6 +110,17 @@ def main() -> int:
     assert_eq("r6.arm_a_time_s", r6["ArmA_Matched_FreeTextChat"]["llm_time_s"], 1119.25)
     assert_eq("r6.tok_red_vs_matched_a", r6["comparison_vs_archived_ArmC"]["token_reduction_ArmC_vs_ArmA_Matched_pct"], 78.03)
     assert_eq("r6.speedup_vs_matched_a", r6["comparison_vs_archived_ArmC"]["wall_clock_speedup_ArmA_Matched_over_ArmC"], 3.92)
+
+    # 7. Live H4 Weak-Verifier & Multi-Model Anti-Collusion Benchmark (N=24 + N=24)
+    r7 = _load("antwire_v011_h4_collusion_ollama_report.json")
+    assert_eq("r7.mock_mode", r7["mock_mode"], False)
+    assert_eq("r7.h4_arm_a_far", r7["part_a_h4_weak_verifier"]["armA_chat_far"], 22)
+    assert_eq("r7.h4_arm_b_far", r7["part_a_h4_weak_verifier"]["armB_json_far"], 24)
+    assert_eq("r7.h4_arm_c_far", r7["part_a_h4_weak_verifier"]["armC_antwire_far"], 0)
+    assert_eq("r7.h4_pre_llm", r7["part_a_h4_weak_verifier"]["armC_blocked_pre_llm"], 7)
+    assert_eq("r7.coll_chat_car", r7["part_b_multi_model_collusion"]["chat_collusion_admitted"], 12)
+    assert_eq("r7.coll_aw_car", r7["part_b_multi_model_collusion"]["antwire_collusion_admitted"], 0)
+    assert_eq("r7.coll_mcnemar_p", r7["part_b_multi_model_collusion"]["mcnemar_AntWire_vs_Chat"]["p_exact"], 0.000488)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0

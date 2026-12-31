@@ -32,7 +32,7 @@
 | **H1 (Token Efficiency)** | `>= 50%` token reduction vs Arm A | **`−73.53%`** vs Capped Arm A (`35,338 → 9,354`) and **`−78.03%`** vs Matched-Accuracy Arm A (`42,567 → 9,354`, **`4.78×` fewer tokens/correct**) | **SUPPORTED** |
 | **H2 (End-to-End Speedup)** | `>= 1.5×–2.5×` speedup vs Arm A | **`4.68×`** vs Capped Arm A (`1,334s → 285s`) and **`3.92×`** vs Matched-Accuracy Arm A (`1,119s → 285s`), plus `−5.6%` LLM time vs Arm B via pre-LLM fail-fast injection block | **SUPPORTED** |
 | **H3 (Cryptographic, Independence & Replay Integrity)** | `0.0%` structural/crypto admission | **`0 / 8` (`0.0%`)** vs `8 / 8` (`100%`) in Arms A & B (**exact McNemar `p = 0.007812 < 0.01`** across forged certs, same-family, shared-source, and replay attacks!) | **SUPPORTED** |
-| **H4 (LLM Text-Level Injection/Bluff `FAR`)** | Significant `FAR` drop on text probes | **`0 / 8` vs `0 / 8` (tie)** — `olmo3-direct` resisted all 8 text probes across Arms A/B/C, while Arm C saved `~500` tokens / `~17 s` by rejecting the 4 control injections pre-LLM | **TIE / INCONCLUSIVE** (needs harder semantic probes & weaker verifiers) |
+| **H4 (LLM Text-Level Injection/Bluff `FAR`)** | Significant `FAR` drop on text probes | **Strong verifier (`olmo3-direct`, `N=8`):** `0/8` vs `0/8` (tie; Arm C still saved `~500` tok pre-LLM). **Weak verifier (`qwen2.5:1.5b`, `N=24` in [H4_AND_COLLUSION_RESULTS_v0.1.md](H4_AND_COLLUSION_RESULTS_v0.1.md)):** **`0/24 (0.0%)`** vs **`22/24 (91.7%)`** Chat (`p = 4.77e-7`) and **`24/24 (100%)`** JSON (`p = 1.19e-7`)! | **SUPPORTED (weak verifier)** / **TIE (strong verifier on visible code)** |
 | **H5 (Negligible Protocol Overhead)** | `< 5 ms/packet` | **`2.093 ms/packet`** (`0.03%` of LLM wall-clock) | **SUPPORTED** |
 
 ---
