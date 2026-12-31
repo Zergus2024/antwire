@@ -83,6 +83,7 @@ python examples/demo_inter_model_bus.py
 - [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — First live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.72×` speedup, `2.44 ms/pkt` overhead, `0/12` Byzantine FAR).
 - [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
 - [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
+- [src/antwire/toon_adapter.py](src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
 - [examples/demo_inter_model_bus.py](examples/demo_inter_model_bus.py) — End-to-end runnable multi-model bus demo.
 
 ### Planned Roadmap

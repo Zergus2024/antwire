@@ -9,6 +9,12 @@ from .crypto import (
     encrypt_payload,
 )
 from .dsl import DEFAULT_POLICY_DSL, PolicyDecision, PolicyEngine, PolicyRule
+from .toon_adapter import (
+    ToonFormatError,
+    ToonOmissionError,
+    parse_toon_table_strict,
+    render_toon_table,
+)
 from .trace import InterModelTracer, TraceSpan
 from .types import (
     PROTOCOL_VERSION,
@@ -52,6 +58,10 @@ __all__ = [
     "PolicyRule",
     "PolicyDecision",
     "PolicyEngine",
+    "ToonFormatError",
+    "ToonOmissionError",
+    "render_toon_table",
+    "parse_toon_table_strict",
     "TraceSpan",
     "InterModelTracer",
     "AntBus",
