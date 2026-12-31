@@ -64,6 +64,9 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 - **4-Way Format Ablation (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`, live Ollama on `qwen2.5:1.5b` + `olmo3-direct`):** see [benchmarks/FORMAT_RESULTS_v0.1.md](benchmarks/FORMAT_RESULTS_v0.1.md).
   - **Single verdict packet (`N=12`):** **Compact JSON** strictly wins (`−3.5%` to `−4.3%` fewer tokens than TOON; `12/12` on both models vs `10/12` for TOON on `olmo3-direct`).
   - **40-row uniform table (`N=16`):** Compact JSON alone cuts `−37.8%` to `−39.6%` tokens vs Pretty JSON with near-zero accuracy drop (`12/16` and `15/16`). Opt-in TOON cuts an *additional* **`−42.2%` to `−45.6%`** tokens (`−64.1%` to `−67.2%` vs Pretty JSON; `1.38×–1.50×` faster CPU prefill; `10/10` silent omissions caught by Gate-owned `[N]`), **at a −12.5 pp (`qwen2.5:1.5b`) to −25.0 pp (`olmo3-direct`) exact-retrieval accuracy trade-off** — therefore **Compact Canonical JSON** remains AntWire's default and TOON stays strictly opt-in.
+- **Stagnation & Orthogonal Handoff Benchmark (`FeedbackCatchGuard`, live Ollama `N=12` tasks, `max_rounds=5`):** see [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md).
+  - **Early `HOLD` (`Arm B` vs Naive Retry `Arm A`):** **−56.16% tokens**, **−46.46% wall-clock latency**, **0% accuracy loss** (`4/12` vs `4/12`), `5.92 ms` total guard overhead across 12 tasks (eliminating 30 duplicate retries).
+  - **Orthogonal Handoff on `HOLD` (`Arm C` → `olmo3-direct`):** **2× solve rate (`8/12 = 66.7%` vs `4/12 = 33.3%`, `4–0` McNemar, `p = 0.125`)** while **still using −41.85% fewer tokens than Naive Retry** (`9,849` vs `16,937`).
 
 ---
 
@@ -85,6 +88,7 @@ python examples/demo_inter_model_bus.py
 - [docs/TRACEABILITY_EU_AI_ACT.md](docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
 - [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — Live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.68×` speedup, `2.09 ms/pkt` overhead, `0/16` vs `8/16` Byzantine FAR, `p = 0.0078`).
 - [benchmarks/FORMAT_RESULTS_v0.1.md](benchmarks/FORMAT_RESULTS_v0.1.md) — Live 4-way input format benchmark (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`) across `qwen2.5:1.5b` and `olmo3-direct`.
+- [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md) — Live 3-arm stagnation & orthogonal handoff benchmark (`FeedbackCatchGuard`: `−56.2%` tokens on Early HOLD, `2×` solve rate at `−41.9%` tokens on Orthogonal Handoff).
 - [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
 - [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
 - [src/antwire/toon_adapter.py](src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.

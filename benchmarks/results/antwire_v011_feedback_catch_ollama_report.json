@@ -1,0 +1,73 @@
+{
+  "benchmark": "AntWire_v011_FeedbackCatch_Stagnation_And_OrthogonalHandoff",
+  "mock_mode": false,
+  "source_sha256": "3a5ced0e1ef76360742ec9c0a81258a3f4321993ee394d603b5a829ec044567e",
+  "producer_model": "qwen2.5:1.5b",
+  "handoff_model": "olmo3-direct:latest",
+  "n_tasks": 12,
+  "max_rounds": 5,
+  "elapsed_s": 511.91,
+  "arms": {
+    "ArmA_NaiveRetry": {
+      "solved": 4,
+      "n": 12,
+      "rate": 0.3333,
+      "ci95": [0.1381, 0.6094],
+      "total_tokens": 16937,
+      "llm_time_s": 221.63,
+      "llm_calls": 44,
+      "duplicate_retries": 30
+    },
+    "ArmB_FeedbackCatch_EarlyHOLD": {
+      "solved": 4,
+      "n": 12,
+      "rate": 0.3333,
+      "ci95": [0.1381, 0.6094],
+      "total_tokens": 7425,
+      "llm_time_s": 118.66,
+      "llm_calls": 22,
+      "hold_triggered": 8,
+      "guard_overhead_ms_total": 5.922,
+      "token_savings_vs_ArmA_pct": 56.16,
+      "time_savings_vs_ArmA_pct": 46.46
+    },
+    "ArmC_FeedbackCatch_OrthogonalHandoff": {
+      "solved": 8,
+      "n": 12,
+      "rate": 0.6667,
+      "ci95": [0.3906, 0.8619],
+      "total_tokens": 9849,
+      "llm_time_s": 392.72,
+      "llm_calls": 30,
+      "handoffs": 8,
+      "handoff_recovered": 4,
+      "token_savings_vs_ArmA_pct": 41.85
+    }
+  },
+  "mcnemar": {
+    "ArmC_vs_ArmA": {
+      "n10_a_only": 4,
+      "n01_b_only": 0,
+      "p_exact": 0.125
+    },
+    "ArmB_vs_ArmA": {
+      "n10_a_only": 0,
+      "n01_b_only": 0,
+      "p_exact": 1.0
+    }
+  },
+  "per_task": [
+    {"task_id": "fc_01", "fn": "merge_intervals", "arm_a_solved": 1, "arm_a_calls": 1, "arm_a_tokens": 225, "arm_a_dups": 0, "arm_b_solved": 1, "arm_b_calls": 1, "arm_b_tokens": 225, "arm_b_hold": false, "hold_reason": "", "arm_c_solved": 1, "arm_c_calls": 1, "arm_c_tokens": 225, "handoff_used": false},
+    {"task_id": "fc_02", "fn": "roman_to_int", "arm_a_solved": 1, "arm_a_calls": 1, "arm_a_tokens": 245, "arm_a_dups": 0, "arm_b_solved": 1, "arm_b_calls": 1, "arm_b_tokens": 245, "arm_b_hold": false, "hold_reason": "", "arm_c_solved": 1, "arm_c_calls": 1, "arm_c_tokens": 245, "handoff_used": false},
+    {"task_id": "fc_03", "fn": "rle_decode", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 1253, "arm_a_dups": 4, "arm_b_solved": 0, "arm_b_calls": 2, "arm_b_tokens": 434, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=ValueError: invalid literal for int() with base )", "arm_c_solved": 1, "arm_c_calls": 3, "arm_c_tokens": 707, "handoff_used": true},
+    {"task_id": "fc_04", "fn": "eval_rpn", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 1809, "arm_a_dups": 4, "arm_b_solved": 0, "arm_b_calls": 2, "arm_b_tokens": 627, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=AssertionError)", "arm_c_solved": 0, "arm_c_calls": 3, "arm_c_tokens": 916, "handoff_used": true},
+    {"task_id": "fc_05", "fn": "balanced_brackets", "arm_a_solved": 1, "arm_a_calls": 1, "arm_a_tokens": 287, "arm_a_dups": 0, "arm_b_solved": 1, "arm_b_calls": 1, "arm_b_tokens": 287, "arm_b_hold": false, "hold_reason": "", "arm_c_solved": 1, "arm_c_calls": 1, "arm_c_tokens": 287, "handoff_used": false},
+    {"task_id": "fc_06", "fn": "longest_unique_sub", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 1509, "arm_a_dups": 4, "arm_b_solved": 0, "arm_b_calls": 2, "arm_b_tokens": 519, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=KeyError: 'a')", "arm_c_solved": 1, "arm_c_calls": 3, "arm_c_tokens": 758, "handoff_used": true},
+    {"task_id": "fc_07", "fn": "flatten_depth", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 2084, "arm_a_dups": 4, "arm_b_solved": 0, "arm_b_calls": 2, "arm_b_tokens": 719, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=AssertionError)", "arm_c_solved": 0, "arm_c_calls": 3, "arm_c_tokens": 955, "handoff_used": true},
+    {"task_id": "fc_08", "fn": "parse_csv_line", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 1547, "arm_a_dups": 3, "arm_b_solved": 0, "arm_b_calls": 3, "arm_b_tokens": 783, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=AssertionError)", "arm_c_solved": 0, "arm_c_calls": 4, "arm_c_tokens": 1130, "handoff_used": true},
+    {"task_id": "fc_09", "fn": "top_k_frequent", "arm_a_solved": 1, "arm_a_calls": 1, "arm_a_tokens": 161, "arm_a_dups": 0, "arm_b_solved": 1, "arm_b_calls": 1, "arm_b_tokens": 161, "arm_b_hold": false, "hold_reason": "", "arm_c_solved": 1, "arm_c_calls": 1, "arm_c_tokens": 161, "handoff_used": false},
+    {"task_id": "fc_10", "fn": "version_compare", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 1976, "arm_a_dups": 4, "arm_b_solved": 0, "arm_b_calls": 2, "arm_b_tokens": 686, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=AssertionError)", "arm_c_solved": 1, "arm_c_calls": 3, "arm_c_tokens": 960, "handoff_used": true},
+    {"task_id": "fc_11", "fn": "spiral_order", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 2413, "arm_a_dups": 4, "arm_b_solved": 0, "arm_b_calls": 2, "arm_b_tokens": 823, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=AssertionError)", "arm_c_solved": 1, "arm_c_calls": 3, "arm_c_tokens": 1202, "handoff_used": true},
+    {"task_id": "fc_12", "fn": "min_window_sub", "arm_a_solved": 0, "arm_a_calls": 5, "arm_a_tokens": 3428, "arm_a_dups": 3, "arm_b_solved": 0, "arm_b_calls": 3, "arm_b_tokens": 1916, "arm_b_hold": true, "hold_reason": "duplicate_proposal_detected(count=2,err=TimeoutExpired)", "arm_c_solved": 0, "arm_c_calls": 4, "arm_c_tokens": 2303, "handoff_used": true}
+  ]
+}
