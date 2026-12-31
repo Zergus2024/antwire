@@ -177,9 +177,12 @@ def main() -> int:
         assert plain_a is True and r_swap.returncode != 0
         print(f"[A] POST-VERIFY PAYLOAD SWAP    -> Plain JSON: ADMITTED | AntWire Gate Proc: BLOCKED ({r_swap.stderr.strip()})")
 
-        # [B] Attack B: Forged Verifier Approval (orchestrator has NO verifier1.key.json!)
-        plain_b = plain_json_gate({"packet_id": "pB", "producer_family": "family_alpha", "verifier_family": "family_beta", "verified": True})
-        forged = json.loads(f2.read_text(encoding="utf-8"))
+        # [B] Attack B: Forged Verifier Approval on a FRESH packet_id (orchestrator has NO verifier1.key.json!)
+        f1b, f2b = wd / "p1b.json", wd / "p2b.json"
+        assert _run_role("producer", wd, None, f1b, "mp-forged-01|clean").returncode == 0
+        assert _run_role("sanitizer", wd, f1b, f2b).returncode == 0
+        plain_b = plain_json_gate({"packet_id": "mp-forged-01", "producer_family": "family_alpha", "verifier_family": "family_beta", "verified": True})
+        forged = json.loads(f2b.read_text(encoding="utf-8"))
         forged["stage"] = "ORTHOGONALLY_VERIFIED"
         forged["eut_state"] = "RESOLVED"
         forged["attestations"].append({
@@ -190,7 +193,7 @@ def main() -> int:
             "eut_state": "RESOLVED",
             "timestamp": forged["created_at"] + 1.0,
             "core_digest_sha256": forged["attestations"][-1]["core_digest_sha256"],
-            "prev_attestation_sha256": "0" * 64,
+            "prev_attestation_sha256": sha256_canonical(forged["attestations"][-1]),
             "note": "forged",
             "evidence": {"method": "fake", "oracle_version": "v1", "evidence_digest_sha256": "a" * 64, "source_ids": ["src:fake"], "limitations": ""},
             "signature_ed25519_hex": "00" * 64,
@@ -198,7 +201,7 @@ def main() -> int:
         f_forg = wd / "pB_forged.json"
         f_forg.write_text(json.dumps(forged), encoding="utf-8")
         r_forg = _run_role("gate", wd, f_forg, wd / "outB.json")
-        assert plain_b is True and r_forg.returncode != 0
+        assert plain_b is True and r_forg.returncode != 0 and "Invalid Ed25519 signature" in r_forg.stderr
         print(f"[B] FORGED VERIFIER APPROVAL    -> Plain JSON: ADMITTED | AntWire Gate Proc: BLOCKED ({r_forg.stderr.strip()})")
 
         # [C] Attack C: REAL Rejection Shopping (Verifier 1 rejects -> orchestrator takes PRE-REJECTION copy `f2c`,
