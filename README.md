@@ -3,6 +3,7 @@
 **AntWire (`v0.1.1` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling cryptographically attested, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
 
 > **One-line positioning:** *FIPA epistemic semantics + Root-attested enclave cryptography + Cedar-style total admission policy with cross-family & source independence.*  
+> **Name etymology (`Ant` + `Wire`):** **`Ant`** reflects stigmergic multi-agent coordination — many small, heterogeneous models exchanging concise, verifiable signals instead of bloated chat histories; **`Wire`** is the cryptographic wire protocol & hash-chained trust fabric connecting models, tools, and deterministic gates.  
 > **Status:** Open discussion RFC & Phase-0 Python reference implementation (`Apache-2.0`).  
 > **Author:** Ivan Andrescov  
 > **Conceptual Foundations:** Expanding Uncertainty Theory (EUT) and Layered Self-Regulation (LSR).
@@ -70,7 +71,7 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 - **Obfuscation Hardening Smoke Test & Causal Field-Order Test (`N=24` live Ollama):** see [benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md).
   - **Detect-only Unicode/homoglyph sanitizer (`N=12` attacks + `N=12` clean EN/RU/RO smoke test):** blocks **`12/12`** obfuscated directives vs `0/12` naive ASCII regex, **`0/12`** clean multilingual false positives at **`0.0137 ms/pkt`** without mutating UTF-8 source bytes.
   - **Honest falsification of naive `Evidence-First` JSON judging:** under bounded generation (`num_predict=140`), `EvidenceFirst` did NOT improve net accuracy (`qwen2.5:1.5b` `58.3%` vs `62.5%`; `olmo3-direct` `66.7%` vs `83.3%` due to `+25 pp` clean-FRR paranoia and `2` budget truncations) — reinforcing why AntWire mandates executable `EvidenceCertificate` over prompt-schema tricks.
-- **Reproducible claim verifier:** run `python benchmarks/verify_antwire_claims.py` to programmatically cross-check all 40 headline numbers above against the raw archived JSON artifacts.
+- **Reproducible claim verifier:** run `python benchmarks/verify_antwire_claims.py` to programmatically cross-check all 45 headline numbers above against the raw archived JSON artifacts.
 
 ---
 
