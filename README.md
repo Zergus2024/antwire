@@ -52,15 +52,15 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 
 ---
 
-## Hypothetical Efficiency & Speedup *(Unverified — Pending Benchmarks)*
+## Measured Efficiency & Security *(First Live Ollama A/B/C Benchmark)*
 
-> **Important disclaimer:** All token-saving and end-to-end speedup projections below are **working hypotheses**, not yet confirmed production benchmarks. See [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) and [benchmarks/run_ollama_abc_benchmark.py](benchmarks/run_ollama_abc_benchmark.py).
+> **First live CPU benchmark completed (`qwen2.5:1.5b` producer + `olmo3-direct:latest` orthogonal verifier, `N=24` clean + `12` Byzantine probes, `mock=False`):** see full report and honest caveats in [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md).
 
-- **GPU compute reality:** Model inference dominates wall-clock latency; AntWire's Ed25519 + X25519/AES-256-GCM + Policy DSL checks add only a couple milliseconds per packet.
-- **Where projected end-to-end gains (hypothesized 2×–4×) may come from:**
-  1. **Projected 60–85% token reduction vs. multi-turn free-text debate:** Agents pass compact typed packets and digests instead of verbose chat histories.
-  2. **Sub-millisecond fail-fast gating before GPU dispatch:** Forged, expired, replayed, `HOLD`/`FALSE_RESOLUTION`, or same-family/shared-source packets are rejected before invoking downstream LLMs.
-  3. **Zero wasted runs from silent schema drift:** Strict typestate and role transitions fail loudly and immediately.
+- **Tokens (`Arm C` vs `Arm A` 3-turn free-text chat):** **`35,338 → 9,354` (`−73.53%`)**
+- **Wall-clock LLM speedup (`Arm A` / `Arm C`):** **`4.72×`** (`1,344.1 s → 284.9 s`), plus `−5.8%` LLM time even vs. unsigned stateless JSON (`Arm B`) via pre-LLM fail-fast rejection of control injections.
+- **Cryptographic + policy + EU AI Act trace overhead:** **`2.44 ms/packet`** (`0.03%` of total LLM time).
+- **Byzantine admission (`FAR`):** **`0 / 12 (0.0%)`** vs. `4 / 12 (33.3%)` in Arms A & B (`forged_cert` + `same_family` blocked `4/4`; text-only injection/bluff probes tied `0/8` on `olmo3-direct` — reported transparently in `RESULTS_v0.1.md`).
+- **Larger multi-family GPU & `A2A`/`MCP` benchmarks** remain planned for `v0.2` ([docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md)).
 
 ---
 
@@ -80,6 +80,7 @@ python examples/demo_inter_model_bus.py
 - [docs/SPEC_v0.1.md](docs/SPEC_v0.1.md) — Canonical wire schema, EUT typestate, `EvidenceCertificate`, orthogonality & source independence, Policy DSL EBNF.
 - [docs/CRYPTO_AND_ENCRYPTION.md](docs/CRYPTO_AND_ENCRYPTION.md) — Threat model, `RootAuthority`, Ed25519 attestation, ephemeral-static X25519/AES-256-GCM (plus explicit FS/PCS & MLS/HPKE notes).
 - [docs/TRACEABILITY_EU_AI_ACT.md](docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
+- [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — First live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.72×` speedup, `2.44 ms/pkt` overhead, `0/12` Byzantine FAR).
 - [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
 - [examples/demo_inter_model_bus.py](examples/demo_inter_model_bus.py) — End-to-end runnable multi-model bus demo.
 

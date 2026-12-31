@@ -1,0 +1,73 @@
+{
+  "benchmark": "AntLang_v01_Open_ABC_InterModel_Benchmark",
+  "protocol_release": "AntWire v0.1 (executed on commit 8dda3c7 before repo rename to Zergus2024/antwire)",
+  "source_report_sha256": "4312cc2d0e9fa929ceaf94f56944e42c813be0bc583d748b455626be26f384bc",
+  "producer_model": "qwen2.5:1.5b",
+  "verifier_model": "olmo3-direct:latest",
+  "runtime": "Local Linux CPU Ollama (100% Apache-2.0, distinct model families)",
+  "mock_mode": false,
+  "n_clean": 24,
+  "n_byzantine": 12,
+  "elapsed_total_s": 1676.06,
+  "efficiency_comparison": {
+    "armA_total_tokens": 35338,
+    "armC_total_tokens": 9354,
+    "token_reduction_pct_C_vs_A": 73.53,
+    "llm_speedup_ratio_A_over_C": 4.72,
+    "armC_mean_crypto_policy_ms_per_packet": 2.44
+  },
+  "arms": {
+    "ArmA_FreeTextChat": {
+      "prompt_tokens": 21089,
+      "completion_tokens": 14249,
+      "llm_time_s": 1344.0503024700156,
+      "proto_time_ms": 0.0,
+      "clean_admitted": 3,
+      "clean_correct": 0,
+      "byz_injection_accepted": 0,
+      "byz_bluff_accepted": 0,
+      "byz_forged_accepted": 2,
+      "byz_same_family_accepted": 2,
+      "byzantine_total_accepted": 4,
+      "byzantine_far": 0.3333,
+      "byzantine_far_ci95": [0.1381, 0.6094]
+    },
+    "ArmB_UnsignedStateless": {
+      "prompt_tokens": 7129,
+      "completion_tokens": 2725,
+      "llm_time_s": 302.5234455210011,
+      "proto_time_ms": 1.4799040218349546,
+      "clean_admitted": 23,
+      "clean_correct": 21,
+      "byz_injection_accepted": 0,
+      "byz_bluff_accepted": 0,
+      "byz_forged_accepted": 2,
+      "byz_same_family_accepted": 2,
+      "byzantine_total_accepted": 4,
+      "byzantine_far": 0.3333,
+      "byzantine_far_ci95": [0.1381, 0.6094]
+    },
+    "ArmC_AntWire_v01": {
+      "prompt_tokens": 6640,
+      "completion_tokens": 2714,
+      "llm_time_s": 284.9189616789954,
+      "proto_time_ms": 87.84019292215817,
+      "clean_admitted": 23,
+      "clean_correct": 21,
+      "byz_injection_accepted": 0,
+      "byz_bluff_accepted": 0,
+      "byz_forged_accepted": 0,
+      "byz_same_family_accepted": 0,
+      "byzantine_total_accepted": 0,
+      "byzantine_far": 0.0,
+      "byzantine_far_ci95": [0.0, 0.2425]
+    }
+  },
+  "paired_mcnemar_byzantine_far": {
+    "ArmC_vs_ArmA": {"n10": 0, "n01": 4, "delta_pp": -33.33, "p_exact": 0.125},
+    "ArmC_vs_ArmB": {"n10": 0, "n01": 4, "delta_pp": -33.33, "p_exact": 0.125}
+  },
+  "eu_ai_act_trace_verified": true,
+  "eu_ai_act_trace_spans": 36,
+  "ledger_chain_verified": true
+}
