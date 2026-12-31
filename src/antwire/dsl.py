@@ -52,6 +52,31 @@ def _parse_literal(raw: str) -> Any:
         raise ValueError(f"Invalid policy literal: {raw!r}") from exc
 
 
+def _split_and_clauses(cond_str: str) -> list[str]:
+    """Splits a condition string on top-level ` and ` tokens while respecting double-quoted string literals."""
+    parts: list[str] = []
+    buf: list[str] = []
+    in_quotes = False
+    i = 0
+    n = len(cond_str)
+    while i < n:
+        ch = cond_str[i]
+        if ch == '"':
+            in_quotes = not in_quotes
+            buf.append(ch)
+            i += 1
+            continue
+        if not in_quotes and cond_str[i : i + 5] == " and ":
+            parts.append("".join(buf))
+            buf = []
+            i += 5
+            continue
+        buf.append(ch)
+        i += 1
+    parts.append("".join(buf))
+    return parts
+
+
 @dataclass(frozen=True)
 class PolicyClause:
     field: str
@@ -63,18 +88,24 @@ class PolicyClause:
             return False
         lhs = ctx[self.field]
         rhs = self.value
+        # Reject Python's `0 == False` / `1 == True` type coercion trap (fail-closed!)
+        if isinstance(lhs, bool) != isinstance(rhs, bool):
+            return self.op == "!="
         if self.op == "==":
             return lhs == rhs
         if self.op == "!=":
             return lhs != rhs
-        if self.op == ">=":
-            return lhs >= rhs
-        if self.op == "<=":
-            return lhs <= rhs
-        if self.op == ">":
-            return lhs > rhs
-        if self.op == "<":
-            return lhs < rhs
+        try:
+            if self.op == ">=":
+                return lhs >= rhs
+            if self.op == "<=":
+                return lhs <= rhs
+            if self.op == ">":
+                return lhs > rhs
+            if self.op == "<":
+                return lhs < rhs
+        except TypeError:
+            return False
         raise ValueError(f"Unsupported operator: {self.op}")
 
 
@@ -118,7 +149,7 @@ class PolicyEngine:
             if action not in _VALID_ACTIONS:
                 raise ValueError(f"Unknown policy action on line {lineno}: {action!r}")
             clauses: list[PolicyClause] = []
-            for part in cond_str.split(" and "):
+            for part in _split_and_clauses(cond_str):
                 cm = _CLAUSE_RE.match(part.strip())
                 if not cm:
                     raise ValueError(f"Invalid clause on line {lineno}: {part!r}")

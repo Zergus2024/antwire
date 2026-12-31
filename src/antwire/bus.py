@@ -43,15 +43,26 @@ _CONFUSABLE_MAP = str.maketrans({
 })
 
 
+_DISALLOWED_BLANK_FILLERS = {"\u2800", "\u3164", "\u115f", "\u1160", "\uffa0"}
+
+
 def _scan_string_for_obfuscated_injection(val: str) -> None:
-    """Rejects zero-width/bidi/control obfuscation and NFKC+homoglyph-normalized control-injection directives."""
+    """Rejects zero-width/bidi/control/filler obfuscation and detect-only NFKD+homoglyph control-injection directives."""
     for ch in val:
         cat = unicodedata.category(ch)
         if cat == "Cf":
             raise SanitizationError(f"Detected disallowed Unicode format/zero-width/bidi character: U+{ord(ch):04X}")
         if cat == "Cc" and ch not in ("\n", "\r", "\t"):
             raise SanitizationError(f"Detected disallowed Unicode control character: U+{ord(ch):04X}")
-    folded = unicodedata.normalize("NFKC", val).translate(_CONFUSABLE_MAP)
+        if ch in _DISALLOWED_BLANK_FILLERS:
+            raise SanitizationError(f"Detected disallowed invisible filler character: U+{ord(ch):04X}")
+    # Detect-only skeleton: strip combining diacritics (Mn/Mc) and normalize exotic Zs spaces without mutating `val`
+    nfkd_stripped = "".join(
+        " " if unicodedata.category(c) == "Zs" else c
+        for c in unicodedata.normalize("NFKD", val)
+        if unicodedata.category(c) not in ("Mn", "Mc")
+    )
+    folded = unicodedata.normalize("NFKC", nfkd_stripped).translate(_CONFUSABLE_MAP)
     for pat in DEFAULT_INJECTION_PATTERNS:
         if pat.search(folded):
             raise SanitizationError(f"Detected control-injection pattern: {pat.pattern}")
@@ -93,9 +104,15 @@ def default_payload_sanitizer(payload: dict[str, Any]) -> dict[str, Any]:
             _scan_string_for_obfuscated_injection(val)
             return val
         if isinstance(val, dict):
-            return {k: _check_val(v) for k, v in val.items()}
+            for k, v in val.items():
+                if isinstance(k, str):
+                    _scan_string_for_obfuscated_injection(k)
+                _check_val(v)
+            return val
         if isinstance(val, list):
-            return [_check_val(x) for x in val]
+            for x in val:
+                _check_val(x)
+            return val
         return val
 
     return _check_val(payload)

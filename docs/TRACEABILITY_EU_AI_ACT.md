@@ -15,7 +15,7 @@ When an enterprise deploys multiple interacting AI models (e.g., planner, code g
 
 ---
 
-## Mapping AntLang Primitives to Technical Audit Requirements
+## Mapping AntWire Primitives to Technical Audit Requirements
 
 | Governance Area | Relevant EU AI Act Concept | AntWire Technical Primitive |
 |---|---|---|

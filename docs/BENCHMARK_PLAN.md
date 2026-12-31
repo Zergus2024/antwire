@@ -1,7 +1,6 @@
-# AntWire Open Benchmark Plan (Hypotheses & Future Verification)
+# AntWire Open Benchmark Plan (Hypotheses & Verification Protocol)
 
-> **Status:** Planned Experimental Protocol — **no benchmark claims are made yet.**  
-> All efficiency, token-reduction, and security improvements discussed in `README.md` are **working hypotheses** to be tested empirically under this protocol.
+> **Status:** Active Verification Protocol — first 4 live local CPU Ollama suites completed and archived in [`benchmarks/RESULTS_v0.1.md`](../benchmarks/RESULTS_v0.1.md), [`benchmarks/FORMAT_RESULTS_v0.1.md`](../benchmarks/FORMAT_RESULTS_v0.1.md), [`benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md`](../benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md), and [`benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md`](../benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md). Scale-up matched-accuracy (`N>=100`) and iso-parameter suites remain planned for `v0.2`.
 
 ---
 
