@@ -582,6 +582,18 @@ class AntBus:
         )
         return out
 
+    def record_verified_packet(self, packet: AntPacket[OrthogonallyVerified]) -> None:
+        """Ingests a signed VERIFIER packet from a remote process into this Gate's shared ReplayStore.
+
+        Verifiers should submit signed rejections (`FALSE_RESOLUTION`/`HOLD`) directly to the Gate
+        (or share the Gate's `SqliteReplayStore`) so an untrusted orchestrator cannot drop rejections
+        and shop an earlier copy to another verifier.
+        """
+        self.verify_attestation_chain(packet)
+        for att in packet.attestations:
+            if att.stage == StageName.ORTHOGONALLY_VERIFIED and att.eut_state != EutState.RESOLVED:
+                self.replay_store.record_dissent(packet.packet_id, att.signer_id, att.eut_state.value, att.timestamp)
+
     def admit(
         self,
         packet: AntPacket[OrthogonallyVerified],

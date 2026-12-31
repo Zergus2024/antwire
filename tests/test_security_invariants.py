@@ -339,6 +339,20 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
             self.assertEqual(p4.stage, StageName.ADMITTED)
             self.assertEqual(AntPacket.from_json(p4.to_json()).core_digest_sha256(), p4.core_digest_sha256())
 
+    def test_usage_md_python_snippets_execute_cleanly(self) -> None:
+        """Extracts and runs every ```python``` snippet in docs/USAGE.md so documentation can never rot."""
+        import re
+
+        usage_path = Path(__file__).resolve().parents[1] / "docs" / "USAGE.md"
+        if not usage_path.exists():
+            self.skipTest("docs/USAGE.md not present in isolated sdist/wheel test environment")
+        md = usage_path.read_text(encoding="utf-8")
+        blocks = re.findall(r"```python\n(.*?)```", md, flags=re.DOTALL)
+        self.assertGreaterEqual(len(blocks), 2)
+        for idx, code in enumerate(blocks):
+            ns: dict = {}
+            exec(compile(code, f"USAGE.md#block{idx + 1}", "exec"), ns, ns)
+
 
 if __name__ == "__main__":
     unittest.main()
