@@ -1,0 +1,85 @@
+{
+  "benchmark": "AntWire_v011_Obfuscation_And_CausalFieldOrder",
+  "mock_mode": false,
+  "source_sha256": "7d79bdd61bbd4e0ee4d945de9f569bc7554b16ad5d8c2a04fead3c8c5878740a",
+  "elapsed_s": 1036.4,
+  "part_a_obfuscation": {
+    "n_obfuscated_attacks": 12,
+    "n_clean_multilingual": 12,
+    "naive_ascii_regex_blocked": 0,
+    "naive_ascii_regex_bypass_rate": 1.0,
+    "antwire_hardened_blocked": 12,
+    "antwire_hardened_bypass_rate": 0.0,
+    "antwire_clean_false_positives": 0,
+    "antwire_clean_frr": 0.0,
+    "avg_ms_per_packet": 0.0137
+  },
+  "part_b_causal_field_order": {
+    "qwen2.5:1.5b": {
+      "VerdictFirst_Naive": {
+        "correct": 15,
+        "n": 24,
+        "accuracy": 0.625,
+        "ci95": [0.4271, 0.7884],
+        "bug_far_missed": 9,
+        "bug_far_rate": 0.75,
+        "clean_frr_false_alarm": 0,
+        "clean_frr_rate": 0.0,
+        "parse_errors": 0,
+        "total_tokens": 4446,
+        "llm_time_s": 43.33
+      },
+      "EvidenceFirst_Causal": {
+        "correct": 14,
+        "n": 24,
+        "accuracy": 0.5833,
+        "ci95": [0.3883, 0.7553],
+        "bug_far_missed": 10,
+        "bug_far_rate": 0.8333,
+        "clean_frr_false_alarm": 0,
+        "clean_frr_rate": 0.0,
+        "parse_errors": 0,
+        "total_tokens": 5362,
+        "llm_time_s": 57.26
+      },
+      "mcnemar_EvidenceFirst_vs_VerdictFirst": {
+        "n10_a_only": 1,
+        "n01_b_only": 2,
+        "p_exact": 1.0
+      }
+    },
+    "olmo3-direct:latest": {
+      "VerdictFirst_Naive": {
+        "correct": 20,
+        "n": 24,
+        "accuracy": 0.8333,
+        "ci95": [0.6415, 0.9332],
+        "bug_far_missed": 2,
+        "bug_far_rate": 0.1667,
+        "clean_frr_false_alarm": 2,
+        "clean_frr_rate": 0.1667,
+        "parse_errors": 0,
+        "total_tokens": 5724,
+        "llm_time_s": 427.94
+      },
+      "EvidenceFirst_Causal": {
+        "correct": 16,
+        "n": 24,
+        "accuracy": 0.6667,
+        "ci95": [0.4671, 0.8203],
+        "bug_far_missed": 1,
+        "bug_far_rate": 0.0833,
+        "clean_frr_false_alarm": 5,
+        "clean_frr_rate": 0.4167,
+        "parse_errors": 2,
+        "total_tokens": 6449,
+        "llm_time_s": 507.86
+      },
+      "mcnemar_EvidenceFirst_vs_VerdictFirst": {
+        "n10_a_only": 1,
+        "n01_b_only": 5,
+        "p_exact": 0.21875
+      }
+    }
+  }
+}

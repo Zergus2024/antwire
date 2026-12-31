@@ -67,6 +67,9 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 - **Stagnation & Orthogonal Handoff Benchmark (`FeedbackCatchGuard`, live Ollama `N=12` tasks, `max_rounds=5`):** see [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md).
   - **Early `HOLD` (`Arm B` vs Naive Retry `Arm A`):** **−56.16% tokens**, **−46.46% wall-clock latency**, **0% accuracy loss** (`4/12` vs `4/12`), `5.92 ms` total guard overhead across 12 tasks (eliminating 30 duplicate retries).
   - **Orthogonal Handoff on `HOLD` (`Arm C` → `olmo3-direct`):** **2× solve rate (`8/12 = 66.7%` vs `4/12 = 33.3%`, `4–0` McNemar, `p = 0.125`)** while **still using −41.85% fewer tokens than Naive Retry** (`9,849` vs `16,937`).
+- **Obfuscation Hardening & Causal Field-Order Test (`N=24` live Ollama):** see [benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md).
+  - **Detect-only Unicode/homoglyph sanitizer:** blocks **`12/12` (0% bypass)** vs `0/12` naive ASCII regex at **`0/12` (0.0%)** EN/RU/RO false positives and **`0.0137 ms/pkt`**.
+  - **Honest falsification of naive `Evidence-First` JSON judging:** under bounded generation (`num_predict=140`), `EvidenceFirst` did NOT improve net accuracy (`qwen2.5:1.5b` `58.3%` vs `62.5%`; `olmo3-direct` `66.7%` vs `83.3%` due to `+25 pp` clean-FRR paranoia and `2` budget truncations) — reinforcing why AntWire mandates executable `EvidenceCertificate` over prompt-schema tricks.
 
 ---
 
@@ -89,6 +92,7 @@ python examples/demo_inter_model_bus.py
 - [benchmarks/RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/RESULTS_v0.1.md) — Live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.68×` speedup, `2.09 ms/pkt` overhead, `0/16` vs `8/16` Byzantine FAR, `p = 0.0078`).
 - [benchmarks/FORMAT_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FORMAT_RESULTS_v0.1.md) — Live 4-way input format benchmark (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`) across `qwen2.5:1.5b` and `olmo3-direct`.
 - [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md) — Live 3-arm stagnation & orthogonal handoff benchmark (`FeedbackCatchGuard`: `−56.2%` tokens on Early HOLD, `2×` solve rate at `−41.9%` tokens on Orthogonal Handoff).
+- [benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md) — Live Unicode/homoglyph obfuscation stress test (`12/12` vs `0/12`, `0.014 ms/pkt`) + empirical falsification of naive `Evidence-First` JSON judging.
 - [docs/BENCHMARK_PLAN.md](https://github.com/Zergus2024/antwire/blob/main/docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
 - [visualizer/antwire_visualizer.html](https://github.com/Zergus2024/antwire/blob/main/visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
 - [src/antwire/toon_adapter.py](https://github.com/Zergus2024/antwire/blob/main/src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
