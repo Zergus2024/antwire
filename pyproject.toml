@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "antlang"
-version = "0.1.0"
-description = "Cryptographically attested, E2E-encrypted, epistemic-typed communication protocol and policy DSL for multi-model AI systems."
+name = "antwire"
+version = "0.1.1"
+description = "AntWire: Epistemic Wire Protocol & Total Policy DSL — Root-attested Ed25519, E2E X25519/AES-256-GCM, cross-family & source independence, and EU AI Act traceability for multi-model AI."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"

@@ -1,43 +1,42 @@
-# AntLang Cryptographic & Encryption Architecture
+# AntWire Cryptographic & Encryption Architecture (v0.1.1)
 
-## 1. Threat Model
+## 1. Threat Model & Trust Root
 
-In multi-model AI pipelines, agents, routers, tool runners, and storage buses may be partially trusted, misconfigured, or compromised by prompt injection. AntLang assumes:
+In multi-model AI pipelines, relays, routers, and individual model workers may be untrusted or compromised by prompt injection. AntWire establishes a clear trust hierarchy:
 
-- **Untrusted transport & intermediate relays:** A compromised relay or worker may attempt to read confidential payloads, modify payload contents in transit, replay expired packets, or forge verifier approval.
-- **Compromised worker enclaves:** A single compromised worker may attempt to self-approve its own outputs or impersonate a verifier.
-- **Trusted enclave key isolation:** Each agent enclave (`PRODUCER`, `SANITIZER`, `VERIFIER`, `CONSUMER`) generates and retains its private keys inside its own process/enclave boundary and shares only public keys with the `AgentKeyRegistry`.
-
----
-
-## 2. Why SHA-256 Alone Is Insufficient
-
-Hashing a JSON object with `SHA-256` proves **accidental corruption** did not occur, but provides **zero authentication**: any worker that can read the schema can modify `"verified": false` to `"verified": true` and recompute the SHA-256 digest.
-
-AntLang solves this with **asymmetric Ed25519 signatures**:
-- Every stage transition appends an `Attestation` signed with the enclave's private **Ed25519** key over the canonical hash of `(packet_core, prev_attestation_hash, stage, eut_state)`.
-- The `AgentKeyRegistry` binds `agent_id -> (role, model_family, ed25519_pubkey, x25519_pubkey)`.
-- Any attempt to alter `payload`, `producer_family`, `eut_state`, or `encrypted_payload` after signing fails Ed25519 verification immediately.
-- Compromised agents can be invalidated immediately via `registry.revoke(agent_id)`.
+- **Deployment Trust Root (`RootAuthority`):** An offline or hardware-isolated deployment authority holding a root Ed25519 signing key (in production, backed by **SPIFFE/SPIRE**, **in-toto**, or cloud KMS/TEE attestation). It signs every `AgentIdentity`, cryptographically binding `agent_id`, `role`, `model_family`, `model_card_sha256`, and public keys.
+- **Public Registry (`AgentKeyRegistry`):** Holds ONLY the Trust Root's public key, Root-verified `AgentIdentity` certificates, and a revocation set. Unattested or self-declared agent identities are rejected at registration time.
+- **Private Enclaves (`EnclaveKeyPair`):** Each agent process generates and holds its private Ed25519 (signing) and X25519 (encryption) keys locally.
+- **Revocation Propagation:** In v0.1.1, `registry.revoke(agent_id)` immediately invalidates any in-flight or future transitions involving that agent inside the local bus; in distributed deployments (v0.2), revocations are intended to propagate via short-lived SPIFFE SVIDs and signed revocation lists (CRLs) alongside short packet TTLs.
 
 ---
 
-## 3. End-to-End Payload Encryption (`X25519 + HKDF-SHA256 + AES-256-GCM`)
+## 2. Why Root-Attested Ed25519 Beats Plain SHA-256
 
-When two AI agents must exchange confidential data (e.g., proprietary code, private documents, sensitive user context) across a shared bus or router without exposing plaintext to intermediate nodes:
+Hashing a JSON envelope with plain `SHA-256` detects accidental bit flips, but provides **zero authentication**: any compromised worker can set `"eut_state": "RESOLVED"` and recompute the SHA-256 digest.
 
-1. **Ephemeral Key Exchange:** The sender generates a fresh one-time **X25519** ephemeral keypair `(eph_priv, eph_pub)` and computes a shared secret with the recipient's static X25519 public key (`ECDH`).
-2. **Key Derivation:** A 256-bit symmetric key is derived via **HKDF-SHA256** (`info = b"antlang-v0.1-e2e-aes256gcm"`, random 16-byte salt).
-3. **Authenticated Encryption:** The plaintext is encrypted with **AES-256-GCM** using a fresh 96-bit cryptographically random nonce (`os.urandom(12)`), binding packet routing metadata (`packet_id|producer_id|recipient_id`) as **Associated Authenticated Data (AAD)**.
-4. **Properties Guaranteed:**
-   - **Confidentiality:** Intermediate routers and unauthorized agents cannot decrypt the payload.
-   - **Forward secrecy per message:** Every packet uses a fresh ephemeral X25519 keypair.
-   - **Context binding (anti-cut-and-paste):** Moving a valid ciphertext into a different packet or redirecting it to another `recipient_id` fails AES-GCM AAD authentication.
+With AntWire v0.1.1:
+- Only a Root-attested **`VERIFIER`** enclave can produce a valid Ed25519 signature for `ORTHOGONALLY_VERIFIED` (and must attach a structured `EvidenceCertificate`).
+- Only a Root-attested **`GATE`** enclave can sign `ADMITTED`.
+- Any post-signing edit to `payload`, `producer_source_ids`, `encrypted_payload`, or `evidence` breaks the Ed25519 attestation chain immediately.
 
 ---
 
-## 4. Signed Append-Only Audit Ledger
+## 3. End-to-End Payload Encryption & Explicit Forward-Secrecy Boundary
 
-Every accepted or rejected packet event can be appended to `SignedHashChainLedger`:
-- Each entry links to `prev_hash` (`SHA-256` over canonical JSON of the previous record) and is optionally signed by the bus/auditor's Ed25519 key.
-- `ledger.verify_chain()` recomputes every link and signature end-to-end, detecting any retroactive deletion, reordering, or tampering.
+When confidential inter-model data must traverse shared buses or audit pipelines without exposing plaintext:
+
+1. **Key Exchange:** Sender generates a fresh one-time **X25519** ephemeral keypair `(eph_priv, eph_pub)` and performs ECDH against the recipient's static X25519 public key (**ephemeral-static X25519**).
+2. **Key Derivation:** **HKDF-SHA256** with a random 16-byte salt and domain-separation info `b"antwire-v0.1-e2e-aes256gcm"` derives a 256-bit key.
+3. **Authenticated Encryption:** **AES-256-GCM** with a random 96-bit nonce encrypts the plaintext while binding `protocol_version|packet_id|producer_id|recipient_id` as **Associated Authenticated Data (AAD)**.
+
+### Honest Cryptographic Limitation (FS / PCS Non-Goal in v0.1.1)
+- Ephemeral-static X25519 provides **per-message sender randomness, confidentiality against passive relays, and AAD context binding**, so moving a ciphertext into another packet or recipient fails authentication.
+- It does **NOT** provide full receiver-side **Forward Secrecy (FS)** or **Post-Compromise Security (PCS)**: if a recipient's static X25519 private key is later compromised, previously captured ciphertexts addressed to that key can be decrypted.
+- For deployments requiring full FS/PCS or multi-party group confidentiality, AntWire payloads should be carried over **MLS (RFC 9420)** (e.g., via AGNTCY SLIM) or **HPKE (RFC 9180)** with short-lived rotating recipient keys.
+
+---
+
+## 4. Sanitizer Scope Boundary
+
+`default_payload_sanitizer` is a deterministic regex pre-filter over public metadata fields. It is **not** a complete semantic prompt-injection defense and intentionally cannot inspect E2E-encrypted payloads (which remain opaque to intermediate relays and must be validated inside the recipient enclave after decryption).

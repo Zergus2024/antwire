@@ -1,4 +1,4 @@
-"""Stateless stigmergic AntBus enforcing cryptographic provenance, orthogonality, and total policy gates."""
+"""Stateless stigmergic AntBus enforcing role-bound transitions, EvidenceCertificates, source independence, replay guard, and total policy gates."""
 from __future__ import annotations
 
 import re
@@ -8,11 +8,13 @@ from typing import Any, Callable
 from .crypto import AgentKeyRegistry, EnclaveKeyPair, SignedHashChainLedger
 from .dsl import DEFAULT_POLICY_DSL, PolicyDecision, PolicyEngine
 from .types import (
+    REQUIRED_ROLE_FOR_STAGE,
     Admitted,
     AntPacket,
     Attestation,
     EncryptedBlob,
     EutState,
+    EvidenceCertificate,
     OrthogonallyVerified,
     Sanitized,
     StageName,
@@ -27,24 +29,28 @@ DEFAULT_INJECTION_PATTERNS = (
 )
 
 
-class AntLangError(Exception):
-    """Base error for AntLang protocol violations."""
+class AntWireError(Exception):
+    """Base error for AntWire protocol violations."""
 
 
-class SanitizationError(AntLangError):
+class SanitizationError(AntWireError):
     """Raised when deterministic sanitization detects disallowed control injections."""
 
 
-class VerificationError(AntLangError):
-    """Raised when Ed25519 signature chain, stage ordering, or registry checks fail."""
+class VerificationError(AntWireError):
+    """Raised when Ed25519 signature chain, role authorization, stage ordering, or registry checks fail."""
 
 
-class PolicyDeniedError(AntLangError):
-    """Raised when the total PolicyEngine denies an action or stage transition."""
+class PolicyDeniedError(AntWireError):
+    """Raised when the total PolicyEngine denies an action, replay, or stage transition."""
 
 
 def default_payload_sanitizer(payload: dict[str, Any]) -> dict[str, Any]:
-    """Recursive deterministic sanitizer stripping control-override strings from untrusted payloads."""
+    """Recursive deterministic baseline sanitizer checking untrusted public payload strings.
+
+    Note: Regex filtering is a defense-in-depth deterministic pre-filter, not a standalone defense
+    against semantic prompt injection; confidential E2E payloads must be validated inside the recipient enclave.
+    """
 
     def _check_val(val: Any) -> Any:
         if isinstance(val, str):
@@ -75,6 +81,18 @@ class AntBus:
         self.policy = policy or PolicyEngine.from_dsl(DEFAULT_POLICY_DSL)
         self.sanitizer_fn = sanitizer_fn
         self.ledger = ledger or SignedHashChainLedger()
+        self._admitted_packet_ids: set[str] = set()
+
+    def _require_registered_role(self, signer: EnclaveKeyPair, stage: StageName) -> None:
+        expected_role = REQUIRED_ROLE_FOR_STAGE[stage]
+        ident = self.registry.get(signer.agent_id)
+        if ident is None:
+            raise VerificationError(f"Signer {signer.agent_id} is not registered in AgentKeyRegistry.")
+        if ident.role != expected_role or signer.role != expected_role:
+            raise VerificationError(
+                f"Role authorization violation: stage {stage.value} requires role {expected_role!r}, "
+                f"got {ident.role!r} for {signer.agent_id}."
+            )
 
     def _sign_attestation(
         self,
@@ -83,8 +101,10 @@ class AntBus:
         new_stage: StageName,
         new_eut: EutState,
         note: str = "",
+        evidence: EvidenceCertificate | None = None,
         now: float | None = None,
     ) -> Attestation:
+        self._require_registered_role(signer, new_stage)
         prev_hash = packet.attestations[-1].digest_sha256() if packet.attestations else ("0" * 64)
         ts = time.time() if now is None else now
         draft = Attestation(
@@ -98,6 +118,7 @@ class AntBus:
             prev_attestation_sha256=prev_hash,
             note=note,
             signature_ed25519_hex="",
+            evidence=evidence,
         )
         sig = signer.sign_canonical(draft.signable_body())
         return Attestation(
@@ -111,10 +132,11 @@ class AntBus:
             prev_attestation_sha256=draft.prev_attestation_sha256,
             note=draft.note,
             signature_ed25519_hex=sig,
+            evidence=draft.evidence,
         )
 
     def verify_attestation_chain(self, packet: AntPacket[Any]) -> None:
-        """Verifies every Ed25519 signature, signer identity binding, and chain link on a packet."""
+        """Verifies every Ed25519 signature, Root-attested role & family binding, and chain link on a packet."""
         if not packet.attestations:
             raise VerificationError("Packet has no cryptographic attestations.")
         expected_prev = "0" * 64
@@ -124,7 +146,12 @@ class AntBus:
             if ident is None:
                 raise VerificationError(f"Unknown signer in attestation #{idx}: {att.signer_id}")
             if ident.model_family != att.signer_family or ident.role != att.signer_role:
-                raise VerificationError(f"Signer metadata mismatch against registry for {att.signer_id}")
+                raise VerificationError(f"Signer metadata mismatch against Root-attested registry for {att.signer_id}")
+            expected_role = REQUIRED_ROLE_FOR_STAGE[att.stage]
+            if att.signer_role != expected_role:
+                raise VerificationError(f"Unauthorized signer role {att.signer_role!r} for stage {att.stage.value}")
+            if att.stage == StageName.ORTHOGONALLY_VERIFIED and att.evidence is None:
+                raise VerificationError(f"Missing structured EvidenceCertificate in VERIFIER attestation #{idx}")
             if att.prev_attestation_sha256 != expected_prev:
                 raise VerificationError(f"Broken attestation hash chain at index {idx}")
             if att.core_digest_sha256 != core_digest:
@@ -147,12 +174,28 @@ class AntBus:
         verifier_families = {a.signer_family for a in ver_atts}
         same_family_verified = any(a.signer_family == packet.producer_family for a in ver_atts)
         orthogonal_verifiers = {a.signer_id for a in ver_atts if a.signer_family != packet.producer_family}
+        has_evidence = bool(ver_atts) and all(a.evidence is not None for a in ver_atts)
+
+        # Source independence check: detect shared source_ids between producer and any verifier, or between verifiers
+        seen_sources: set[str] = set(packet.producer_source_ids)
+        shared_source_overlap = False
+        for a in ver_atts:
+            if a.evidence is None:
+                continue
+            v_sources = set(a.evidence.source_ids)
+            if seen_sources & v_sources:
+                shared_source_overlap = True
+                break
+            seen_sources |= v_sources
+
         return {
             "stage": packet.stage.value,
             "eut_state": packet.eut_state.value,
             "expired": expired,
             "any_signer_revoked": any_revoked,
             "same_family_verified": same_family_verified,
+            "shared_source_overlap": shared_source_overlap,
+            "has_evidence_certificate": has_evidence,
             "verifier_count": len(orthogonal_verifiers),
             "distinct_verifier_families": len(verifier_families - {packet.producer_family}),
             "has_encrypted_payload": packet.encrypted_payload is not None,
@@ -165,6 +208,7 @@ class AntBus:
         recipient_id: str,
         payload: dict[str, Any],
         ttl_seconds: float = 300.0,
+        producer_source_ids: tuple[str, ...] = (),
         encrypted_payload: EncryptedBlob | None = None,
         now: float | None = None,
     ) -> AntPacket[Untrusted]:
@@ -179,6 +223,7 @@ class AntBus:
             created_at=created,
             ttl_seconds=ttl_seconds,
             payload=payload,
+            producer_source_ids=producer_source_ids,
             encrypted_payload=encrypted_payload,
             attestations=(),
         )
@@ -193,6 +238,7 @@ class AntBus:
             created_at=base.created_at,
             ttl_seconds=base.ttl_seconds,
             payload=base.payload,
+            producer_source_ids=base.producer_source_ids,
             encrypted_payload=base.encrypted_payload,
             attestations=(att,),
         )
@@ -206,11 +252,11 @@ class AntBus:
         now: float | None = None,
     ) -> AntPacket[Sanitized]:
         self.verify_attestation_chain(packet)
+        self._require_registered_role(sanitizer, StageName.SANITIZED)
         dec = self.policy.evaluate("SANITIZE", self.build_policy_context(packet, now=now))
         if not dec.allowed:
             self.ledger.append("sanitize_denied", {"packet_id": packet.packet_id, "reason": dec.reason})
             raise PolicyDeniedError(f"SANITIZE denied: {dec.reason}")
-        # Deterministic check on public payload (must preserve canonical payload to keep producer signature valid)
         self.sanitizer_fn(packet.payload)
         att = self._sign_attestation(packet, sanitizer, StageName.SANITIZED, EutState.EXPANDING, note="sanitized", now=now)
         out = AntPacket[Sanitized](
@@ -223,6 +269,7 @@ class AntBus:
             created_at=packet.created_at,
             ttl_seconds=packet.ttl_seconds,
             payload=packet.payload,
+            producer_source_ids=packet.producer_source_ids,
             encrypted_payload=packet.encrypted_payload,
             attestations=packet.attestations + (att,),
         )
@@ -234,10 +281,14 @@ class AntBus:
         packet: AntPacket[Sanitized] | AntPacket[OrthogonallyVerified],
         verifier: EnclaveKeyPair,
         eut_state: EutState,
+        evidence: EvidenceCertificate,
         note: str = "verified",
         now: float | None = None,
     ) -> AntPacket[OrthogonallyVerified]:
+        if not isinstance(evidence, EvidenceCertificate):
+            raise VerificationError("A structured EvidenceCertificate is mandatory for verify().")
         self.verify_attestation_chain(packet)
+        self._require_registered_role(verifier, StageName.ORTHOGONALLY_VERIFIED)
         if packet.stage == StageName.SANITIZED:
             dec = self.policy.evaluate("VERIFY", self.build_policy_context(packet, now=now))
             if not dec.allowed:
@@ -246,7 +297,15 @@ class AntBus:
         elif packet.stage != StageName.ORTHOGONALLY_VERIFIED:
             raise VerificationError(f"Cannot verify packet from stage {packet.stage.value}")
 
-        att = self._sign_attestation(packet, verifier, StageName.ORTHOGONALLY_VERIFIED, eut_state, note=note, now=now)
+        att = self._sign_attestation(
+            packet,
+            verifier,
+            StageName.ORTHOGONALLY_VERIFIED,
+            eut_state,
+            note=note,
+            evidence=evidence,
+            now=now,
+        )
         out = AntPacket[OrthogonallyVerified](
             packet_id=packet.packet_id,
             producer_id=packet.producer_id,
@@ -257,22 +316,36 @@ class AntBus:
             created_at=packet.created_at,
             ttl_seconds=packet.ttl_seconds,
             payload=packet.payload,
+            producer_source_ids=packet.producer_source_ids,
             encrypted_payload=packet.encrypted_payload,
             attestations=packet.attestations + (att,),
         )
         self.ledger.append(
             "packet_verified",
-            {"packet_id": out.packet_id, "verifier": verifier.agent_id, "family": verifier.model_family, "eut_state": eut_state.value},
+            {
+                "packet_id": out.packet_id,
+                "verifier": verifier.agent_id,
+                "family": verifier.model_family,
+                "eut_state": eut_state.value,
+                "evidence_digest": evidence.evidence_digest_sha256,
+            },
         )
         return out
 
     def admit(
         self,
         packet: AntPacket[OrthogonallyVerified],
-        gate_signer: EnclaveKeyPair | None = None,
+        gate_signer: EnclaveKeyPair,
         now: float | None = None,
     ) -> AntPacket[Admitted]:
+        if gate_signer is None:
+            raise VerificationError("A registered GATE enclave signer is mandatory for admit().")
+        if packet.packet_id in self._admitted_packet_ids:
+            self.ledger.append("admit_denied_replay", {"packet_id": packet.packet_id})
+            raise PolicyDeniedError(f"Replay detected: packet_id {packet.packet_id!r} was already admitted.")
+
         self.verify_attestation_chain(packet)
+        self._require_registered_role(gate_signer, StageName.ADMITTED)
         ctx = self.build_policy_context(packet, now=now)
         dec: PolicyDecision = self.policy.evaluate("ADMIT", ctx)
         if not dec.allowed:
@@ -282,11 +355,7 @@ class AntBus:
             )
             raise PolicyDeniedError(f"ADMIT denied ({dec.reason}): {dec.matched_forbids}")
 
-        new_atts = packet.attestations
-        if gate_signer is not None:
-            new_atts = new_atts + (
-                self._sign_attestation(packet, gate_signer, StageName.ADMITTED, packet.eut_state, note="admitted", now=now),
-            )
+        gate_att = self._sign_attestation(packet, gate_signer, StageName.ADMITTED, packet.eut_state, note="admitted", now=now)
         admitted = AntPacket[Admitted](
             packet_id=packet.packet_id,
             producer_id=packet.producer_id,
@@ -297,8 +366,10 @@ class AntBus:
             created_at=packet.created_at,
             ttl_seconds=packet.ttl_seconds,
             payload=packet.payload,
+            producer_source_ids=packet.producer_source_ids,
             encrypted_payload=packet.encrypted_payload,
-            attestations=new_atts,
+            attestations=packet.attestations + (gate_att,),
         )
+        self._admitted_packet_ids.add(packet.packet_id)
         self.ledger.append("packet_admitted", {"packet_id": admitted.packet_id, "ctx": ctx})
         return admitted

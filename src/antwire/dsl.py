@@ -1,4 +1,4 @@
-"""Total, non-Turing-complete AntLang Policy DSL parser and deny-overrides evaluator."""
+"""Total, decidable AntWire Policy DSL parser and deny-overrides evaluator (linear O(R * C) termination)."""
 from __future__ import annotations
 
 import re
@@ -6,16 +6,18 @@ from dataclasses import dataclass
 from typing import Any
 
 DEFAULT_POLICY_DSL = """
-# AntLang v0.1 Default Admission & Action Policy
-# Semantics: forbid ALWAYS overrides permit; default is DENY (fail-closed).
+# AntWire v0.1.1 Default Admission & Action Policy
+# Semantics: total, decidable, guaranteed linear termination O(R * C).
+# forbid ALWAYS overrides permit; default is DENY (fail-closed).
 
 permit READ when expired == false and any_signer_revoked == false;
 permit SANITIZE when stage == "UNTRUSTED" and expired == false and any_signer_revoked == false;
 permit VERIFY when stage == "SANITIZED" and expired == false and any_signer_revoked == false;
-permit ADMIT when stage == "ORTHOGONALLY_VERIFIED" and eut_state == "RESOLVED" and verifier_count >= 1;
-permit ACT_IRREVERSIBLE when stage == "ADMITTED" and eut_state == "RESOLVED" and verifier_count >= 2;
+permit ADMIT when stage == "ORTHOGONALLY_VERIFIED" and eut_state == "RESOLVED" and verifier_count >= 1 and has_evidence_certificate == true;
+permit ACT_IRREVERSIBLE when stage == "ADMITTED" and eut_state == "RESOLVED" and verifier_count >= 2 and has_evidence_certificate == true;
 
 forbid ADMIT when same_family_verified == true;
+forbid ADMIT when shared_source_overlap == true;
 forbid ADMIT when expired == true;
 forbid ADMIT when any_signer_revoked == true;
 forbid ADMIT when eut_state == "EXPANDING";
@@ -23,13 +25,13 @@ forbid ADMIT when eut_state == "HOLD";
 forbid ADMIT when eut_state == "FALSE_RESOLUTION";
 
 forbid ACT_IRREVERSIBLE when same_family_verified == true;
+forbid ACT_IRREVERSIBLE when shared_source_overlap == true;
 forbid ACT_IRREVERSIBLE when expired == true;
 forbid ACT_IRREVERSIBLE when any_signer_revoked == true;
 forbid ACT_IRREVERSIBLE when eut_state != "RESOLVED";
 """.strip()
 
 _VALID_ACTIONS = {"READ", "SANITIZE", "VERIFY", "ADMIT", "ACT_IRREVERSIBLE"}
-_VALID_OPS = ("==", "!=", ">=", "<=", ">", "<")
 _STMT_RE = re.compile(r"^(permit|forbid)\s+([A-Z_]+)\s+when\s+(.+);$")
 _CLAUSE_RE = re.compile(r"^([a-z_][a-z0-9_]*)\s*(==|!=|>=|<=|>|<)\s*(.+)$")
 
@@ -95,7 +97,7 @@ class PolicyDecision:
 
 
 class PolicyEngine:
-    """Guaranteed-terminating deny-overrides policy evaluator."""
+    """Guaranteed-terminating deny-overrides policy evaluator (inspired by AWS Cedar)."""
 
     def __init__(self, rules: list[PolicyRule]) -> None:
         self.rules = tuple(rules)
@@ -109,7 +111,7 @@ class PolicyEngine:
                 continue
             m = _STMT_RE.match(line)
             if not m:
-                raise ValueError(f"AntLang Policy DSL syntax error on line {lineno}: {line!r}")
+                raise ValueError(f"AntWire Policy DSL syntax error on line {lineno}: {line!r}")
             effect, action, cond_str = m.group(1), m.group(2), m.group(3)
             if action not in _VALID_ACTIONS:
                 raise ValueError(f"Unknown policy action on line {lineno}: {action!r}")

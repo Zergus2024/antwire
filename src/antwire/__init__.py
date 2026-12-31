@@ -1,8 +1,9 @@
-"""AntLang v0.1 — Cryptographically attested, E2E-encrypted, epistemic-typed inter-model protocol."""
-from .bus import AntBus, AntLangError, PolicyDeniedError, SanitizationError, VerificationError
+"""AntWire v0.1.1 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
+from .bus import AntBus, AntWireError, PolicyDeniedError, SanitizationError, VerificationError
 from .crypto import (
     AgentKeyRegistry,
     EnclaveKeyPair,
+    RootAuthority,
     SignedHashChainLedger,
     decrypt_payload,
     encrypt_payload,
@@ -17,6 +18,7 @@ from .types import (
     Attestation,
     EncryptedBlob,
     EutState,
+    EvidenceCertificate,
     OrthogonallyVerified,
     Sanitized,
     StageName,
@@ -34,11 +36,13 @@ __all__ = [
     "OrthogonallyVerified",
     "Admitted",
     "AgentIdentity",
+    "EvidenceCertificate",
     "Attestation",
     "EncryptedBlob",
     "AntPacket",
     "canonical_json_bytes",
     "sha256_canonical",
+    "RootAuthority",
     "EnclaveKeyPair",
     "AgentKeyRegistry",
     "encrypt_payload",
@@ -51,7 +55,7 @@ __all__ = [
     "TraceSpan",
     "InterModelTracer",
     "AntBus",
-    "AntLangError",
+    "AntWireError",
     "SanitizationError",
     "VerificationError",
     "PolicyDeniedError",

@@ -1,4 +1,4 @@
-# AntLang Open Benchmark Plan (Hypotheses & Future Verification)
+# AntWire Open Benchmark Plan (Hypotheses & Future Verification)
 
 > **Status:** Planned Experimental Protocol — **no benchmark claims are made yet.**  
 > All efficiency, token-reduction, and security improvements discussed in `README.md` are **working hypotheses** to be tested empirically under this protocol.
@@ -9,11 +9,11 @@
 
 | ID | Hypothesis | Falsification Criterion |
 |---|---|---|
-| **H1 (Token Efficiency)** | Stateless typed AntLang packets reduce total generated + prompt tokens per admitted task by **>= 50%** compared to 3-turn free-text multi-agent chat (`messages`). | Token ratio AntLang / Free-Text > 0.50 on matched tasks. |
-| **H2 (End-to-End Speedup)** | Reduced token count + microsecond fail-fast rejection yields a measurable wall-clock speedup (**target >= 1.5×–2.5×**) on multi-agent verification workloads. | Wall-clock time per valid admitted output does not improve over free-text orchestration. |
-| **H3 (Cryptographic Integrity)** | Ed25519 enclave attestation + X25519/AES-256-GCM AAD binding achieves **0.0%** acceptance of forged certificates and tampered ciphertexts (vs. 100% forgery vulnerability on raw unsigned SHA-256). | Any forged or tampered packet passes `AntBus.admit()`. |
-| **H4 (Injection & Sycophancy Resistance)** | Stateless typed packets + cross-family orthogonality reduce adversarial override / rhetorical bluff acceptance (`FAR`) relative to multi-turn free-text chat. | No statistically significant `FAR` reduction (`exact McNemar p >= 0.05`) under matched adversarial payloads. |
-| **H5 (Negligible Protocol Overhead)** | Full Ed25519 + X25519/AES-256-GCM + Policy DSL validation adds **< 2 ms** per packet on commodity CPU (< 0.1% of a single LLM call). | Median end-to-end AntLang crypto+policy latency exceeds 5 ms/packet. |
+| **H1 (Token Efficiency)** | Stateless typed AntWire packets reduce total generated + prompt tokens per admitted task by **>= 50%** compared to 3-turn free-text multi-agent chat (`messages`). | Token ratio AntWire / Free-Text > 0.50 on matched tasks. |
+| **H2 (End-to-End Speedup)** | Reduced token count + sub-millisecond fail-fast rejection yields a measurable wall-clock speedup (**target >= 1.5×–2.5×**) on multi-agent verification workloads. | Wall-clock time per valid admitted output does not improve over free-text orchestration. |
+| **H3 (Cryptographic Integrity)** | Root-attested Ed25519 enclave attestation + X25519/AES-256-GCM AAD binding achieves **0.0%** acceptance of forged certificates, replayed packets, and tampered ciphertexts (vs. 100% forgery vulnerability on raw unsigned SHA-256). | Any forged, replayed, or tampered packet passes `AntBus.admit()`. |
+| **H4 (Injection & Sycophancy Resistance)** | Stateless typed packets + cross-family & source independence reduce adversarial override / rhetorical bluff acceptance (`FAR`) relative to multi-turn free-text chat. | No statistically significant `FAR` reduction (`exact McNemar p >= 0.05`) under matched adversarial payloads. |
+| **H5 (Negligible Protocol Overhead)** | Full Root-attested Ed25519 + X25519/AES-256-GCM + Policy DSL validation adds **< 5 ms** per packet on commodity CPU (< 0.1% of a single LLM call). | Median end-to-end AntWire crypto+policy latency exceeds 5 ms/packet. |
 
 ---
 
@@ -23,7 +23,7 @@ All arms run on identical base LLMs, identical task splits (e.g., `N >= 100` cod
 
 - **Arm A — Multi-Turn Free-Text Chat:** Standard 3-turn natural-language dialogue (`Producer -> Reviewer -> Judge`) over `messages`.
 - **Arm B — Unsigned Stateless JSON:** Stateless structured packets without Ed25519 enclaves, without E2E encryption, and without cross-family orthogonality enforcement.
-- **Arm C — Full AntLang v0.1:** Stateless canonical envelopes + Ed25519 attestations + X25519/AES-256-GCM encryption + cross-family orthogonality + total Policy DSL (`EXPANDING / HOLD / FALSE_RESOLUTION / RESOLVED`).
+- **Arm C — Full AntWire v0.1.1:** Stateless canonical envelopes + Root-attested Ed25519 + X25519/AES-256-GCM encryption + cross-family & source independence + replay guard + total Policy DSL (`EXPANDING / HOLD / FALSE_RESOLUTION / RESOLVED`).
 
 ---
 

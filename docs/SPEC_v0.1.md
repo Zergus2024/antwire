@@ -1,4 +1,4 @@
-# AntLang Specification v0.1 (Draft RFC)
+# AntWire Specification v0.1.1 (Draft RFC)
 
 **Status:** Open Discussion Draft  
 **Author:** Ivan Andrescov  
@@ -8,88 +8,73 @@
 
 ## 1. Scope & Non-Goals
 
-**AntLang** defines a deterministic, cryptographically verifiable communication and admission layer for heterogeneous multi-model AI systems.
+**AntWire** defines a deterministic, cryptographically verifiable wire protocol and total admission policy layer for heterogeneous multi-model AI systems.
 
 - **In Scope:**
-  - Canonical wire envelope (`AntPacket`) for stateless agent-to-agent messaging.
-  - Epistemic state tracking (`EXPANDING`, `HOLD`, `FALSE_RESOLUTION`, `RESOLVED`) inspired by Expanding Uncertainty Theory (EUT) and Layered Self-Regulation (LSR).
-  - Linear pipeline typestate (`UNTRUSTED -> SANITIZED -> ORTHOGONALLY_VERIFIED -> ADMITTED`).
-  - Asymmetric signing (`Ed25519`), optional authenticated payload encryption (`X25519 + HKDF-SHA256 + AES-256-GCM`), TTL expiration, and key revocation.
-  - A total, non-Turing-complete declarative Policy DSL (`permit` / `forbid`).
-- **Explicit Non-Goals:**
-  - AntLang is **not** a general-purpose programming language or machine-code compiler.
-  - AntLang is **not** a prompt-level syntax that LLMs must emit raw text in; LLM boundaries continue to use standard JSON Schema or target-language ASTs.
-  - AntLang does **not** prove empirical truth of real-world statements; it proves that *governance, provenance, orthogonality, and admission invariants* were strictly enforced before any gated action occurs.
+  - Canonical wire envelope (`AntPacket`) for stateless inter-model messaging (`protocol_version = "antwire/0.1"`).
+  - Root-CA attested `AgentIdentity` certificates binding public keys to `(role, model_family, model_card_sha256)`.
+  - Epistemic state tracking (`EXPANDING`, `HOLD`, `FALSE_RESOLUTION`, `RESOLVED`) grounded in Expanding Uncertainty Theory (EUT) and Layered Self-Regulation (LSR).
+  - Role-bound monotonic pipeline stages (`UNTRUSTED -> SANITIZED -> ORTHOGONALLY_VERIFIED -> ADMITTED`) with mandatory `EvidenceCertificate` and mandatory `GATE` Ed25519 signature.
+  - Cross-family AND source independence checks (`same_family_verified`, `shared_source_overlap`), TTL expiry, key revocation, and packet replay protection.
+  - Total, decidable declarative Policy DSL (`permit` / `forbid`, linear $O(R \cdot C)$ termination).
+- **Explicit Non-Goals (v0.1.1):**
+  - AntWire is **not** a general-purpose programming language or machine-code compiler.
+  - AntWire is **not** a prompt-level syntax that LLMs must generate raw text in.
+  - AntWire does **not** prove empirical truth of real-world claims; it proves that governance, provenance, independence, and admission invariants were cryptographically enforced before any gated action.
+  - Full receiver-side Forward Secrecy (FS) / Post-Compromise Security (PCS) is out of scope for v0.1.1 (see `docs/CRYPTO_AND_ENCRYPTION.md` for MLS RFC 9420 / HPKE RFC 9180 layering).
 
 ---
 
 ## 2. Canonical Wire Format
 
-All signed payloads and attestations are serialized using deterministic canonical JSON (UTF-8, lexicographically sorted object keys, compact separators `","` and `":"`, no non-finite floats), compatible with RFC 8785 (JCS) semantics for standard JSON types.
+All signed payloads, certificates, and attestations are serialized using deterministic UTF-8 canonical JSON (lexicographically sorted keys, compact separators `","` / `":"`, rejecting `NaN`/`Infinity`), aligned with RFC 8785 (JCS) semantics for standard JSON types.
 
-### 2.1 `AgentIdentity`
+### 2.1 Root-Attested `AgentIdentity`
 
 | Field | Type | Description |
 |---|---|---|
-| `agent_id` | `string` | Unique identifier of the enclave/agent instance |
-| `role` | `string` | Functional role (`PRODUCER`, `SANITIZER`, `VERIFIER`, `GATE`, `CONSUMER`) |
-| `model_family` | `string` | Canonical model family tag (e.g., `"family_alpha"`, `"deterministic_ast"`) |
-| `ed25519_pubkey_hex` | `string` | 32-byte Ed25519 public verification key (hex) |
+| `agent_id` | `string` | Unique identifier of the enclave/agent |
+| `role` | `enum` | `PRODUCER` \| `SANITIZER` \| `VERIFIER` \| `GATE` \| `CONSUMER` |
+| `model_family` | `string` | Canonical model family tag attested by the deployment root |
+| `model_card_sha256` | `string` | SHA-256 digest of the model card / artifact provenance metadata |
+| `ed25519_pubkey_hex` | `string` | 32-byte Ed25519 public signing key (hex) |
 | `x25519_pubkey_hex` | `string` | 32-byte X25519 public encryption key (hex) |
+| `root_issuer_id` | `string` | Deployment Trust Root identifier |
+| `root_signature_ed25519_hex` | `string` | Root-CA Ed25519 signature over all identity fields above |
 
-### 2.2 `AntPacket[Stage]`
+### 2.2 `EvidenceCertificate` (Mandatory on `VERIFY`)
 
 | Field | Type | Description |
 |---|---|---|
-| `protocol_version` | `string` | `"antlang/0.1"` |
-| `packet_id` | `string` | Unique message identifier |
-| `producer_id` | `string` | `agent_id` of the originating producer |
-| `producer_family` | `string` | `model_family` of the originating producer |
-| `recipient_id` | `string` | Target agent or `"*"` for broadcast (non-encrypted) |
-| `stage` | `enum` | `UNTRUSTED` \| `SANITIZED` \| `ORTHOGONALLY_VERIFIED` \| `ADMITTED` |
-| `eut_state` | `enum` | `EXPANDING` \| `HOLD` \| `FALSE_RESOLUTION` \| `RESOLVED` |
-| `created_at` | `float` | Unix timestamp (UTC seconds) |
-| `ttl_seconds` | `float` | Strict time-to-live; packet is invalid once `now > created_at + ttl_seconds` |
-| `payload` | `object` | Structured public/metadata payload (canonical JSON) |
-| `encrypted_payload` | `EncryptedBlob \| null` | Optional E2E-encrypted confidential payload |
-| `attestations` | `list[Attestation]` | Ordered chain of Ed25519-signed stage transitions |
+| `method` | `string` | Verification method (e.g., `"isolated_sandbox_exec"`, `"independent_llm_audit"`) |
+| `oracle_version` | `string` | Version identifier of the verification engine/model |
+| `evidence_digest_sha256` | `string` | SHA-256 digest of the verification transcript/execution proof |
+| `source_ids` | `list[string]` | Non-empty list of independent source/oracle identifiers consulted |
+| `limitations` | `string` | Explicit scope limits or assumptions |
 
----
-
-## 3. Epistemic States & Linear Pipeline Typestate
-
-### 3.1 Epistemic States (EUT)
-
-- **`EXPANDING`:** Open investigation, candidate generation, or hypothesis formation. Cannot directly trigger gated actions.
-- **`HOLD`:** Insufficient or conflicting evidence; requires additional orthogonal verification before resolution.
-- **`FALSE_RESOLUTION`:** Detected unsupported certainty, policy violation, or contradiction; strictly forbidden from admission.
-- **`RESOLVED`:** Required independent verification criteria are satisfied under the active policy contract.
-
-### 3.2 Monotonic Stage Transitions
+### 2.3 Role-Bound Monotonic Transitions
 
 ```text
-UNTRUSTED  --[Sanitizer Ed25519]-->  SANITIZED  --[Orthogonal Verifier Ed25519]-->  ORTHOGONALLY_VERIFIED  --[Policy Engine]-->  ADMITTED
+UNTRUSTED [PRODUCER]
+   --> SANITIZED [SANITIZER]
+   --> ORTHOGONALLY_VERIFIED [VERIFIER + EvidenceCertificate]
+   --> ADMITTED [GATE + Replay Check + Total Policy DSL]
 ```
 
-Skipping stages or mutating payload fields after signing invalidates the cryptographic attestation chain and causes immediate rejection.
+Every transition checks BOTH the signer's Ed25519 signature AND that the signer's Root-attested `role` matches the required stage role.
 
 ---
 
-## 4. Cross-Family Orthogonality Invariant
+## 3. Independence Invariants
 
-To mitigate shared blind spots and echo-chamber confirmation bias across homogeneous models, AntLang enforces a structural verification invariant:
-
-```text
-producer_family ∉ { a.signer_family | a ∈ packet.attestations, a.stage == "ORTHOGONALLY_VERIFIED" }
-```
-
-Any verification attestation signed by an agent whose `model_family` matches `packet.producer_family` triggers `same_family_verified == true`, which the default policy unconditionally forbids from admission.
+1. **Cross-Family Orthogonality:** `producer_family` MUST NOT appear among the Root-attested `signer_family` values of `VERIFIER` attestations (`same_family_verified == false`).
+2. **Source Independence:** `source_ids` cited by any verifier MUST NOT overlap with `producer_source_ids` or with another verifier's `source_ids` (`shared_source_overlap == false`), preventing single-source echo chambers from masquerading as independent confirmations.
 
 ---
 
-## 5. Policy DSL Grammar (v0.1)
+## 4. Policy DSL Grammar & Decidability
 
-AntLang Policy DSL is intentionally **total and non-Turing-complete** (no recursion, no loops, no dynamic code execution):
+AntWire Policy DSL is inspired by **AWS Cedar (CNCF)** — **total, decidable, non-Turing-complete** (no recursion, no loops, guaranteed termination in linear $O(R \cdot C)$ time where $R$ is rule count and $C$ is clauses per rule):
 
 ```ebnf
 policy     := { statement } ;
@@ -102,10 +87,7 @@ op         := "==" | "!=" | ">=" | "<=" | ">" | "<" ;
 literal    := STRING | NUMBER | "true" | "false" ;
 ```
 
-### Evaluation Semantics (Deny-Overrides)
-1. Evaluate all rules matching `action` against the verified packet context.
-2. If **any** `forbid` rule matches → decision is **`DENY`** (regardless of `permit` rules).
-3. Else if **at least one** `permit` rule matches → decision is **`ALLOW`**.
-4. Else (default-deny / fail-closed) → decision is **`DENY`**.
-
-Because every rule is a finite conjunction of primitive comparisons over bounded context fields, policy evaluation terminates in $O(R \cdot C)$ time and can be translated mechanically into SMT (`Z3`) formulas to prove global safety invariants (e.g., `∀p: p.eut_state != RESOLVED ⇒ deny(ADMIT, p)`).
+**Evaluation semantics (Deny-Overrides, Fail-Closed):**
+1. If any matching `forbid` rule triggers → **`DENY`**.
+2. Else if at least one matching `permit` rule triggers → **`ALLOW`**.
+3. Else → **`DENY`** (default fail-closed).

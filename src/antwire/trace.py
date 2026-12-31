@@ -1,4 +1,4 @@
-"""Cryptographically verifiable inter-model trace export aligned with EU AI Act Art. 12 record-keeping readiness."""
+"""Cryptographically verifiable inter-model trace export aligned with EU AI Act Art. 12 & W3C Trace Context concepts."""
 from __future__ import annotations
 
 import json
@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from .crypto import AgentKeyRegistry, EnclaveKeyPair
-from .types import AntPacket, canonical_json_bytes, sha256_canonical
+from .types import AntPacket, sha256_canonical
 
 
 @dataclass(frozen=True)
 class TraceSpan:
-    """Tamper-evident inter-model audit span suitable for structured compliance export (JSONL / OpenTelemetry-like)."""
+    """Tamper-evident inter-model audit span suitable for structured compliance export (JSONL)."""
 
     trace_id: str
     span_id: str

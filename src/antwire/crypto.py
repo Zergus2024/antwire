@@ -1,4 +1,4 @@
-"""Cryptographic primitives for AntLang v0.1: Ed25519 attestations, X25519+AES-256-GCM E2E encryption, and signed hash-chain ledger."""
+"""Cryptographic primitives for AntWire v0.1.1: Root-CA attested identities, Ed25519, X25519+AES-256-GCM, and signed hash-chain ledger."""
 from __future__ import annotations
 
 import hashlib
@@ -16,8 +16,61 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from .types import AgentIdentity, EncryptedBlob, canonical_json_bytes, sha256_canonical
 
-E2E_SCHEME = "X25519-HKDF-SHA256-AES256GCM"
-E2E_HKDF_INFO = b"antlang-v0.1-e2e-aes256gcm"
+E2E_SCHEME = "X25519-EPHEMERAL-STATIC-HKDF-SHA256-AES256GCM"
+E2E_HKDF_INFO = b"antwire-v0.1-e2e-aes256gcm"
+
+
+@dataclass
+class RootAuthority:
+    """Deployment Trust Root signing AgentIdentity bindings (pubkey -> role + model_family + model_card)."""
+
+    issuer_id: str
+    ed25519_private_key: Ed25519PrivateKey
+
+    @classmethod
+    def generate(cls, issuer_id: str = "antwire_deployment_root_ca") -> "RootAuthority":
+        return cls(issuer_id=issuer_id, ed25519_private_key=Ed25519PrivateKey.generate())
+
+    def public_bytes(self) -> bytes:
+        return self.ed25519_private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+
+    def issue_identity(self, enclave: "EnclaveKeyPair") -> AgentIdentity:
+        draft = AgentIdentity(
+            agent_id=enclave.agent_id,
+            role=enclave.role,
+            model_family=enclave.model_family,
+            model_card_sha256=enclave.model_card_sha256,
+            ed25519_pubkey_hex=enclave.ed25519_public_bytes().hex(),
+            x25519_pubkey_hex=enclave.x25519_public_bytes().hex(),
+            root_issuer_id=self.issuer_id,
+            root_signature_ed25519_hex="",
+        )
+        sig = self.ed25519_private_key.sign(canonical_json_bytes(draft.signable_body())).hex()
+        return AgentIdentity(
+            agent_id=draft.agent_id,
+            role=draft.role,
+            model_family=draft.model_family,
+            model_card_sha256=draft.model_card_sha256,
+            ed25519_pubkey_hex=draft.ed25519_pubkey_hex,
+            x25519_pubkey_hex=draft.x25519_pubkey_hex,
+            root_issuer_id=draft.root_issuer_id,
+            root_signature_ed25519_hex=sig,
+        )
+
+    def verify_identity(self, identity: AgentIdentity) -> bool:
+        if identity.root_issuer_id != self.issuer_id:
+            return False
+        try:
+            self.ed25519_private_key.public_key().verify(
+                bytes.fromhex(identity.root_signature_ed25519_hex),
+                canonical_json_bytes(identity.signable_body()),
+            )
+            return True
+        except (ValueError, InvalidSignature):
+            return False
 
 
 @dataclass
@@ -27,15 +80,24 @@ class EnclaveKeyPair:
     agent_id: str
     role: str
     model_family: str
+    model_card_sha256: str
     ed25519_private_key: Ed25519PrivateKey
     x25519_private_key: X25519PrivateKey
 
     @classmethod
-    def generate(cls, agent_id: str, role: str, model_family: str) -> "EnclaveKeyPair":
+    def generate(
+        cls,
+        agent_id: str,
+        role: str,
+        model_family: str,
+        model_card_sha256: str | None = None,
+    ) -> "EnclaveKeyPair":
+        card_digest = model_card_sha256 or sha256_canonical({"agent_id": agent_id, "model_family": model_family})
         return cls(
             agent_id=agent_id,
             role=role,
             model_family=model_family,
+            model_card_sha256=card_digest,
             ed25519_private_key=Ed25519PrivateKey.generate(),
             x25519_private_key=X25519PrivateKey.generate(),
         )
@@ -52,29 +114,36 @@ class EnclaveKeyPair:
             format=serialization.PublicFormat.Raw,
         )
 
-    def public_identity(self) -> AgentIdentity:
-        return AgentIdentity(
-            agent_id=self.agent_id,
-            role=self.role,
-            model_family=self.model_family,
-            ed25519_pubkey_hex=self.ed25519_public_bytes().hex(),
-            x25519_pubkey_hex=self.x25519_public_bytes().hex(),
-        )
-
     def sign_canonical(self, obj: Any) -> str:
         return self.ed25519_private_key.sign(canonical_json_bytes(obj)).hex()
 
 
 class AgentKeyRegistry:
-    """Public-key trust store with revocation support (never holds private keys)."""
+    """Public-key trust store verifying Root-CA identity attestations and tracking revocations."""
 
-    def __init__(self) -> None:
+    def __init__(self, root_authority: RootAuthority) -> None:
+        self._root_pubkey = Ed25519PublicKey.from_public_bytes(root_authority.public_bytes())
+        self._root_issuer_id = root_authority.issuer_id
         self._identities: dict[str, AgentIdentity] = {}
         self._revoked: set[str] = set()
+
+    def _verify_root_cert(self, identity: AgentIdentity) -> bool:
+        if identity.root_issuer_id != self._root_issuer_id:
+            return False
+        try:
+            self._root_pubkey.verify(
+                bytes.fromhex(identity.root_signature_ed25519_hex),
+                canonical_json_bytes(identity.signable_body()),
+            )
+            return True
+        except (ValueError, InvalidSignature):
+            return False
 
     def register(self, identity: AgentIdentity) -> None:
         if identity.agent_id in self._identities:
             raise ValueError(f"Agent identity already registered: {identity.agent_id}")
+        if not self._verify_root_cert(identity):
+            raise ValueError(f"Rejected unattested or forged AgentIdentity for {identity.agent_id}")
         self._identities[identity.agent_id] = identity
 
     def get(self, agent_id: str) -> AgentIdentity | None:
@@ -99,7 +168,11 @@ class AgentKeyRegistry:
 
 
 def encrypt_payload(plaintext: bytes, recipient_x25519_pub: bytes, aad: bytes) -> EncryptedBlob:
-    """Encrypts confidential inter-model bytes using ephemeral X25519 ECDH + HKDF-SHA256 + AES-256-GCM."""
+    """Encrypts confidential inter-model bytes using ephemeral-static X25519 ECDH + HKDF-SHA256 + AES-256-GCM.
+
+    Note: Provides per-message sender randomness and confidentiality against passive relays,
+    not full receiver-side Forward Secrecy (FS) / Post-Compromise Security (PCS).
+    """
     eph_priv = X25519PrivateKey.generate()
     eph_pub_bytes = eph_priv.public_key().public_bytes(
         encoding=serialization.Encoding.Raw,
@@ -129,7 +202,7 @@ def encrypt_payload(plaintext: bytes, recipient_x25519_pub: bytes, aad: bytes) -
 
 
 def decrypt_payload(blob: EncryptedBlob, recipient_x25519_priv: X25519PrivateKey, aad: bytes) -> bytes:
-    """Decrypts and authenticates an AntLang E2E encrypted blob; raises ValueError on tamper/wrong key/AAD mismatch."""
+    """Decrypts and authenticates an AntWire E2E encrypted blob; raises ValueError on tamper/wrong key/AAD mismatch."""
     if blob.scheme != E2E_SCHEME:
         raise ValueError(f"Unsupported encryption scheme: {blob.scheme}")
     ciphertext = bytes.fromhex(blob.ciphertext_hex)

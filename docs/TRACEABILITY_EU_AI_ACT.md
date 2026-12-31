@@ -1,6 +1,6 @@
-# Inter-Model Traceability & EU AI Act Readiness (Technical Notes)
+# AntWire Inter-Model Traceability & EU AI Act Readiness (Technical Notes)
 
-> **Legal disclaimer:** AntLang provides *technical engineering primitives* (structured logging, tamper-evident hash chains, asymmetric signatures, and policy decision records). Using AntLang alone does **not** constitute legal certification or full compliance with the EU AI Act; legal compliance remains the responsibility of system providers and deployers.
+> **Legal disclaimer:** AntWire provides *technical engineering primitives* (structured logging, tamper-evident hash chains, Root-attested asymmetric signatures, and policy decision records). Using AntWire alone does **not** constitute legal certification or full compliance with the EU AI Act; legal compliance remains the responsibility of system providers and deployers.
 
 ---
 
@@ -17,7 +17,7 @@ When an enterprise deploys multiple interacting AI models (e.g., planner, code g
 
 ## Mapping AntLang Primitives to Technical Audit Requirements
 
-| Governance Area | Relevant EU AI Act Concept | AntLang Technical Primitive |
+| Governance Area | Relevant EU AI Act Concept | AntWire Technical Primitive |
 |---|---|---|
 | **Automatic Record-Keeping** | Article 12 (Logging of events across lifecycle) | `InterModelTracer` emits deterministic `TraceSpan` JSONL records with `trace_id`, `parent_span_id`, UTC timestamp, actor IDs, model families, epistemic state, and policy decision reason |
 | **Tamper-Evident Provenance** | Post-market monitoring & incident forensics | SHA-256 hash-chained spans + **Ed25519** auditor signatures (`verify_trace()`) detect deletion, reordering, or retroactive editing |
@@ -29,7 +29,7 @@ When an enterprise deploys multiple interacting AI models (e.g., planner, code g
 ## Usage Example
 
 ```python
-from antlang import InterModelTracer
+from antwire import InterModelTracer
 
 tracer = InterModelTracer(trace_id="trace-2026-001", auditor=gate_enclave)
 s1 = tracer.record(pkt_sanitized, event_type="SANITIZED", decision="ALLOW")

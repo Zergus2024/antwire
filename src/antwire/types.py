@@ -1,4 +1,4 @@
-"""Core canonical types, EUT epistemic states, and phantom pipeline typestate for AntLang v0.1."""
+"""Core canonical types, EUT epistemic states, EvidenceCertificate, and phantom pipeline typestate for AntWire v0.1.1."""
 from __future__ import annotations
 
 import hashlib
@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Generic, TypeVar
 
-PROTOCOL_VERSION = "antlang/0.1"
+PROTOCOL_VERSION = "antwire/0.1"
 
 
 class EutState(str, Enum):
-    """Epistemic states inspired by Expanding Uncertainty Theory (EUT)."""
+    """Epistemic states grounded in Expanding Uncertainty Theory (EUT)."""
 
     EXPANDING = "EXPANDING"
     HOLD = "HOLD"
@@ -21,7 +21,7 @@ class EutState(str, Enum):
 
 
 class StageName(str, Enum):
-    """Monotonic pipeline stages enforced by AntLang."""
+    """Monotonic pipeline stages enforced by AntWire."""
 
     UNTRUSTED = "UNTRUSTED"
     SANITIZED = "SANITIZED"
@@ -29,21 +29,29 @@ class StageName(str, Enum):
     ADMITTED = "ADMITTED"
 
 
-# Phantom stage marker classes for static typing (`AntPacket[Untrusted] -> AntPacket[Admitted]`).
+# Strict role authorization per stage transition (enforced by AntBus).
+REQUIRED_ROLE_FOR_STAGE: dict[StageName, str] = {
+    StageName.UNTRUSTED: "PRODUCER",
+    StageName.SANITIZED: "SANITIZER",
+    StageName.ORTHOGONALLY_VERIFIED: "VERIFIER",
+    StageName.ADMITTED: "GATE",
+}
+
+
 class Untrusted:
-    """Marker for newly produced, unverified packets."""
+    """Phantom stage marker for newly produced, unverified packets."""
 
 
 class Sanitized:
-    """Marker for deterministically sanitized packets."""
+    """Phantom stage marker for deterministically sanitized packets."""
 
 
 class OrthogonallyVerified:
-    """Marker for packets attested by an orthogonal verifier enclave."""
+    """Phantom stage marker for packets attested with a structured EvidenceCertificate."""
 
 
 class Admitted:
-    """Marker for policy-admitted packets ready for gated downstream actions."""
+    """Phantom stage marker for Gate-signed, policy-admitted packets."""
 
 
 StageT = TypeVar("StageT")
@@ -51,7 +59,7 @@ StageT = TypeVar("StageT")
 
 def _validate_json_finite(obj: Any) -> None:
     if isinstance(obj, float) and not math.isfinite(obj):
-        raise ValueError("Non-finite float is forbidden in canonical AntLang JSON.")
+        raise ValueError("Non-finite float is forbidden in canonical AntWire JSON.")
     if isinstance(obj, dict):
         for k, v in obj.items():
             if not isinstance(k, str):
@@ -75,27 +83,65 @@ def sha256_canonical(obj: Any) -> str:
 
 @dataclass(frozen=True)
 class AgentIdentity:
-    """Public cryptographic identity of an AI agent enclave."""
+    """Deployment-Root-attested public cryptographic identity of an AI agent enclave."""
 
     agent_id: str
     role: str
     model_family: str
+    model_card_sha256: str
     ed25519_pubkey_hex: str
     x25519_pubkey_hex: str
+    root_issuer_id: str
+    root_signature_ed25519_hex: str
 
-    def to_dict(self) -> dict[str, str]:
+    def signable_body(self) -> dict[str, str]:
         return {
             "agent_id": self.agent_id,
             "role": self.role,
             "model_family": self.model_family,
+            "model_card_sha256": self.model_card_sha256,
             "ed25519_pubkey_hex": self.ed25519_pubkey_hex,
             "x25519_pubkey_hex": self.x25519_pubkey_hex,
+            "root_issuer_id": self.root_issuer_id,
+        }
+
+    def to_dict(self) -> dict[str, str]:
+        return {**self.signable_body(), "root_signature_ed25519_hex": self.root_signature_ed25519_hex}
+
+
+@dataclass(frozen=True)
+class EvidenceCertificate:
+    """Structured proof metadata required for any VERIFIER attestation (no bare RESOLVED claims)."""
+
+    method: str
+    oracle_version: str
+    evidence_digest_sha256: str
+    source_ids: tuple[str, ...]
+    limitations: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.method.strip():
+            raise ValueError("EvidenceCertificate.method must be non-empty.")
+        if not self.oracle_version.strip():
+            raise ValueError("EvidenceCertificate.oracle_version must be non-empty.")
+        if not self.evidence_digest_sha256.strip():
+            raise ValueError("EvidenceCertificate.evidence_digest_sha256 must be non-empty.")
+        if not self.source_ids:
+            raise ValueError("EvidenceCertificate.source_ids must contain at least one source identifier.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "method": self.method,
+            "oracle_version": self.oracle_version,
+            "evidence_digest_sha256": self.evidence_digest_sha256,
+            "source_ids": list(self.source_ids),
+            "limitations": self.limitations,
         }
 
 
 @dataclass(frozen=True)
 class EncryptedBlob:
-    """X25519 + HKDF-SHA256 + AES-256-GCM authenticated ciphertext envelope."""
+    """X25519 (ephemeral-static) + HKDF-SHA256 + AES-256-GCM authenticated ciphertext envelope."""
 
     scheme: str
     ephemeral_x25519_pubkey_hex: str
@@ -129,6 +175,7 @@ class Attestation:
     prev_attestation_sha256: str
     note: str
     signature_ed25519_hex: str
+    evidence: EvidenceCertificate | None = None
 
     def signable_body(self) -> dict[str, Any]:
         return {
@@ -141,20 +188,19 @@ class Attestation:
             "core_digest_sha256": self.core_digest_sha256,
             "prev_attestation_sha256": self.prev_attestation_sha256,
             "note": self.note,
+            "evidence": self.evidence.to_dict() if self.evidence is not None else None,
         }
 
     def digest_sha256(self) -> str:
         return sha256_canonical(self.to_dict())
 
     def to_dict(self) -> dict[str, Any]:
-        d = self.signable_body()
-        d["signature_ed25519_hex"] = self.signature_ed25519_hex
-        return d
+        return {**self.signable_body(), "signature_ed25519_hex": self.signature_ed25519_hex}
 
 
 @dataclass(frozen=True)
 class AntPacket(Generic[StageT]):
-    """Immutable, canonically hashable inter-model communication envelope."""
+    """Immutable, canonically hashable inter-model wire envelope."""
 
     packet_id: str
     producer_id: str
@@ -165,6 +211,7 @@ class AntPacket(Generic[StageT]):
     created_at: float
     ttl_seconds: float
     payload: dict[str, Any]
+    producer_source_ids: tuple[str, ...] = ()
     encrypted_payload: EncryptedBlob | None = None
     attestations: tuple[Attestation, ...] = ()
     protocol_version: str = PROTOCOL_VERSION
@@ -180,6 +227,7 @@ class AntPacket(Generic[StageT]):
             "created_at": round(self.created_at, 6),
             "ttl_seconds": round(self.ttl_seconds, 6),
             "payload": self.payload,
+            "producer_source_ids": list(self.producer_source_ids),
             "encrypted_payload": self.encrypted_payload.to_dict() if self.encrypted_payload else None,
         }
 

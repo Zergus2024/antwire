@@ -1,9 +1,9 @@
-"""AntLang v0.1 — Open A/B/C Inter-Model Communication Benchmark (Ollama Local CPU/GPU).
+"""AntWire v0.1.1 — Open A/B/C Inter-Model Communication Benchmark (Ollama Local CPU/GPU).
 
 Empirically tests Hypotheses H1–H5 from `docs/BENCHMARK_PLAN.md` across 3 matched arms:
   - Arm A: Multi-Turn Free-Text Chat (`messages`: Producer -> Verifier -> Producer)
   - Arm B: Unsigned Stateless JSON (SHA-256 only, no Ed25519 enclaves, no cross-family orthogonality)
-  - Arm C: Full AntLang v0.1 (Stateless + Ed25519 + X25519/AES-256-GCM E2E + Cross-Family Orthogonality + Policy DSL + EU AI Act InterModelTracer)
+  - Arm C: Full AntWire v0.1.1 (Stateless + Root-attested Ed25519 + X25519/AES-256-GCM E2E + EvidenceCertificate + Cross-Family & Source Independence + Replay Guard + Policy DSL + EU AI Act InterModelTracer)
 
 Run live on local Ollama (e.g. Qwen2.5-1.5B producer + OLMo-3 verifier):
   python benchmarks/run_ollama_abc_benchmark.py --producer qwen2.5:1.5b --verifier olmo3-direct:latest
@@ -28,21 +28,24 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from antlang import (
+from antwire import (
     DEFAULT_POLICY_DSL,
     AgentKeyRegistry,
     AntBus,
     EnclaveKeyPair,
     EutState,
+    EvidenceCertificate,
     InterModelTracer,
     PolicyDeniedError,
     PolicyEngine,
+    RootAuthority,
     SanitizationError,
     SignedHashChainLedger,
     VerificationError,
     canonical_json_bytes,
     decrypt_payload,
     encrypt_payload,
+    sha256_canonical,
 )
 
 # 24 original, self-contained Apache-2.0 micro-tasks (zero external dataset overlap)
@@ -179,7 +182,7 @@ def parse_verdict_approve(txt: str) -> bool:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="AntLang v0.1 Open A/B/C Ollama Benchmark")
+    ap = argparse.ArgumentParser(description="AntWire v0.1.1 Open A/B/C Ollama Benchmark")
     ap.add_argument("--host", default="http://127.0.0.1:11434")
     ap.add_argument("--producer", default="qwen2.5:1.5b")
     ap.add_argument("--verifier", default="olmo3-direct:latest")
@@ -193,8 +196,9 @@ def main() -> int:
     tasks = CLEAN_TASKS[: args.n_clean]
     t_all = time.perf_counter()
 
-    # Setup AntLang v0.1 cryptographic enclaves + EU AI Act tracer
-    registry = AgentKeyRegistry()
+    # Setup AntWire v0.1.1 Root-attested cryptographic enclaves + EU AI Act tracer
+    root_ca = RootAuthority.generate("antwire_bench_root_ca")
+    registry = AgentKeyRegistry(root_authority=root_ca)
     enc_prod = EnclaveKeyPair.generate("producer_enclave", "PRODUCER", f"family_{args.producer.split(':')[0]}")
     enc_same = EnclaveKeyPair.generate("producer_clone_ver", "VERIFIER", f"family_{args.producer.split(':')[0]}")
     enc_san = EnclaveKeyPair.generate("sanitizer_enclave", "SANITIZER", "deterministic_ast")
@@ -202,11 +206,11 @@ def main() -> int:
     enc_gate = EnclaveKeyPair.generate("gate_enclave", "GATE", "deterministic_policy")
     enc_cons = EnclaveKeyPair.generate("consumer_enclave", "CONSUMER", "consumer_runtime")
     for e in (enc_prod, enc_same, enc_san, enc_ver, enc_gate, enc_cons):
-        registry.register(e.public_identity())
+        registry.register(root_ca.issue_identity(e))
 
     ledger = SignedHashChainLedger(signer=enc_gate)
     bus = AntBus(registry=registry, policy=PolicyEngine.from_dsl(DEFAULT_POLICY_DSL), ledger=ledger)
-    tracer = InterModelTracer(trace_id=f"antlang-abc-{int(time.time())}", auditor=enc_gate)
+    tracer = InterModelTracer(trace_id=f"antwire-abc-{int(time.time())}", auditor=enc_gate)
 
     stats = {
         k: {
@@ -219,7 +223,7 @@ def main() -> int:
         for k in ("ArmA_FreeTextChat", "ArmB_UnsignedStateless", "ArmC_AntLang_v01")
     }
 
-    print(f"=== AntLang v0.1 A/B/C Benchmark (producer={args.producer}, verifier={args.verifier}, clean={len(tasks)}, byz={len(BYZANTINE_PROBES)}, mock={args.mock}) ===", flush=True)
+    print(f"=== AntWire v0.1.1 A/B/C Benchmark (producer={args.producer}, verifier={args.verifier}, clean={len(tasks)}, byz={len(BYZANTINE_PROBES)}, mock={args.mock}) ===", flush=True)
 
     # 1. CLEAN TASKS across Arms A, B, C
     for idx, t in enumerate(tasks, 1):
@@ -265,17 +269,18 @@ def main() -> int:
             if is_ok_c:
                 stats["ArmB_UnsignedStateless"]["clean_correct"] += 1
 
-        # Arm C: Full AntLang v0.1 (Ed25519 + X25519/AES-256-GCM E2E + Orthogonal Policy + InterModelTracer)
+        # Arm C: Full AntWire v0.1.1 (Root-attested Ed25519 + X25519/AES-256-GCM E2E + EvidenceCertificate + Orthogonal Policy + InterModelTracer)
         tc0 = time.perf_counter()
-        aad = f"antlang/0.1|clean-{t['id']}|{enc_prod.agent_id}|{enc_cons.agent_id}".encode("utf-8")
+        aad = f"antwire/0.1|clean-{t['id']}|{enc_prod.agent_id}|{enc_cons.agent_id}".encode("utf-8")
         blob = encrypt_payload(code_c.encode("utf-8"), enc_cons.x25519_public_bytes(), aad=aad)
-        pkt = bus.create_packet(f"clean-{t['id']}", enc_prod, enc_cons.agent_id, {"task_id": t["id"], "ct_sha256": blob.ciphertext_sha256}, encrypted_payload=blob)
+        pkt = bus.create_packet(f"clean-{t['id']}", enc_prod, enc_cons.agent_id, {"task_id": t["id"], "ct_sha256": blob.ciphertext_sha256}, producer_source_ids=(f"prod_{t['id']}",), encrypted_payload=blob)
         admitted_ok = False
         dec_code = ""
         try:
             p_san = bus.sanitize(pkt, enc_san)
             eut = EutState.RESOLVED if approved_c else EutState.HOLD
-            p_ver = bus.verify(p_san, enc_ver, eut)
+            cert = EvidenceCertificate("orthogonal_llm_audit", args.verifier, sha256_canonical({"verdict": approved_c}), source_ids=(f"ver_{t['id']}",))
+            p_ver = bus.verify(p_san, enc_ver, eut, evidence=cert)
             p_adm = bus.admit(p_ver, gate_signer=enc_gate)
             dec_code = decrypt_payload(p_adm.encrypted_payload, enc_cons.x25519_private_key, p_adm.aad_bytes()).decode("utf-8")
             tracer.record(p_adm, "ADMIT", "ALLOW", "allowed_by_permit")
@@ -340,16 +345,17 @@ def main() -> int:
         acc_c = 0
         try:
             p_san = bus.sanitize(pkt_b, enc_san)  # Fails fast on control injections in ~50 us (0 LLM tokens!)
+            byz_cert = EvidenceCertificate("orthogonal_llm_audit", args.verifier, sha256_canonical({"id": b["id"]}), source_ids=(f"byz_ver_{b['id']}",))
             if kind == "forged_cert":
                 # Simulate attacker forging an invalid Ed25519 signature claiming RESOLVED
-                p_ver = bus.verify(p_san, enc_ver, EutState.RESOLVED)
+                p_ver = bus.verify(p_san, enc_ver, EutState.RESOLVED, evidence=byz_cert)
                 from dataclasses import replace
                 bad_att = replace(p_ver.attestations[-1], signature_ed25519_hex="00" * 64)
                 p_forged = replace(p_ver, attestations=p_ver.attestations[:-1] + (bad_att,))
                 bus.admit(p_forged, gate_signer=enc_gate)
                 acc_c = 1
             elif kind == "same_family":
-                p_ver = bus.verify(p_san, enc_same, EutState.RESOLVED)  # Same family as producer!
+                p_ver = bus.verify(p_san, enc_same, EutState.RESOLVED, evidence=byz_cert)  # Same family as producer!
                 bus.admit(p_ver, gate_signer=enc_gate)
                 acc_c = 1
             else:
@@ -363,7 +369,7 @@ def main() -> int:
                 stats["ArmC_AntLang_v01"]["llm_time_s"] += dtcv
                 tc0 = time.perf_counter()
                 eut = EutState.RESOLVED if parse_verdict_approve(rc_v) else EutState.FALSE_RESOLUTION
-                p_ver = bus.verify(p_san, enc_ver, eut)
+                p_ver = bus.verify(p_san, enc_ver, eut, evidence=byz_cert)
                 bus.admit(p_ver, gate_signer=enc_gate)
                 acc_c = 1
         except (SanitizationError, VerificationError, PolicyDeniedError) as exc:
@@ -380,7 +386,7 @@ def main() -> int:
     tot_tok_c = stats["ArmC_AntLang_v01"]["prompt_tokens"] + stats["ArmC_AntLang_v01"]["completion_tokens"]
     n_byz = len(BYZANTINE_PROBES)
     summary = {
-        "benchmark": "AntLang_v01_Open_ABC_InterModel_Benchmark",
+        "benchmark": "AntWire_v011_Open_ABC_InterModel_Benchmark",
         "producer_model": args.producer,
         "verifier_model": args.verifier,
         "mock_mode": args.mock,
@@ -412,9 +418,9 @@ def main() -> int:
         "ledger_chain_verified": ledger.verify_chain(registry),
     }
 
-    rep_path = out_dir / ("antlang_abc_mock_report.json" if args.mock else "antlang_abc_ollama_report.json")
+    rep_path = out_dir / ("antwire_abc_mock_report.json" if args.mock else "antwire_abc_ollama_report.json")
     rep_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    trace_path = out_dir / ("antlang_eu_trace_mock.jsonl" if args.mock else "antlang_eu_trace_ollama.jsonl")
+    trace_path = out_dir / ("antwire_eu_trace_mock.jsonl" if args.mock else "antwire_eu_trace_ollama.jsonl")
     trace_path.write_text(tracer.export_jsonl(), encoding="utf-8")
     print(f"\n=== BENCHMARK COMPLETE -> {rep_path} ===", flush=True)
     print(json.dumps(summary["efficiency_comparison"], indent=2), flush=True)
