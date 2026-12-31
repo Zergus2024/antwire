@@ -54,13 +54,13 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 
 ## Measured Efficiency & Security *(First Live Ollama A/B/C Benchmark)*
 
-> **First live CPU benchmark completed (`qwen2.5:1.5b` producer + `olmo3-direct:latest` orthogonal verifier, `N=24` clean + `12` Byzantine probes, `mock=False`):** see full report and honest caveats in [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md).
+> **Live CPU benchmark completed on hardened `AntWire v0.1.1` (`qwen2.5:1.5b` producer + `olmo3-direct:latest` orthogonal verifier, `N=24` clean + `16` Byzantine probes, `mock=False`, `2/2` replications):** see full report, real 40-span signed EU AI Act JSONL trace, and honest caveats in [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md).
 
 - **Tokens (`Arm C` vs `Arm A` 3-turn free-text chat):** **`35,338 → 9,354` (`−73.53%`)**
-- **Wall-clock LLM speedup (`Arm A` / `Arm C`):** **`4.72×`** (`1,344.1 s → 284.9 s`), plus `−5.8%` LLM time even vs. unsigned stateless JSON (`Arm B`) via pre-LLM fail-fast rejection of control injections.
-- **Cryptographic + policy + EU AI Act trace overhead:** **`2.44 ms/packet`** (`0.03%` of total LLM time).
-- **Byzantine admission (`FAR`):** **`0 / 12 (0.0%)`** vs. `4 / 12 (33.3%)` in Arms A & B (`forged_cert` + `same_family` blocked `4/4`; text-only injection/bluff probes tied `0/8` on `olmo3-direct` — reported transparently in `RESULTS_v0.1.md`).
-- **Larger multi-family GPU & `A2A`/`MCP` benchmarks** remain planned for `v0.2` ([docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md)).
+- **Wall-clock LLM speedup (`Arm A` / `Arm C`):** **`4.68×`** (`1,334.4 s → 285.3 s`), plus `−5.6%` LLM time even vs. unsigned stateless JSON (`Arm B`) via pre-LLM fail-fast rejection of control injections.
+- **Cryptographic + policy + EU AI Act trace overhead:** **`2.093 ms/packet`** (`0.03%` of total LLM time).
+- **Byzantine admission (`FAR`, `N=16`):** **`0 / 16 (0.0%, 95% CI [0.0%, 19.4%])`** vs. **`8 / 16 (50.0%)`** in Arms A & B (**exact McNemar `p = 0.0078`** across forged certs, same-family, shared-source, and replay attacks; text-only probes tied `0/8` on `olmo3-direct` — reported transparently in `RESULTS_v0.1.md`).
+- **Real signed trace (`40` spans):** [antwire_v011_eu_trace_ollama.jsonl](benchmarks/results/antwire_v011_eu_trace_ollama.jsonl) — drag & drop directly into [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html)!
 
 ---
 

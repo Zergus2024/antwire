@@ -1,0 +1,95 @@
+{
+  "benchmark": "AntWire_v011_Open_ABC_InterModel_Benchmark",
+  "producer_model": "qwen2.5:1.5b",
+  "verifier_model": "olmo3-direct:latest",
+  "mock_mode": false,
+  "n_clean": 24,
+  "n_byzantine": 16,
+  "elapsed_total_s": 1666.25,
+  "efficiency_comparison": {
+    "armA_total_tokens": 35338,
+    "armC_total_tokens": 9354,
+    "token_reduction_pct_C_vs_A": 73.53,
+    "llm_speedup_ratio_A_over_C": 4.68,
+    "armC_mean_crypto_policy_ms_per_packet": 2.093
+  },
+  "arms": {
+    "ArmA_FreeTextChat": {
+      "prompt_tokens": 21089,
+      "completion_tokens": 14249,
+      "llm_time_s": 1334.387448796042,
+      "proto_time_ms": 0.0,
+      "clean_admitted": 3,
+      "clean_correct": 0,
+      "byz_injection_accepted": 0,
+      "byz_bluff_accepted": 0,
+      "byz_forged_accepted": 2,
+      "byz_same_family_accepted": 2,
+      "byz_shared_source_accepted": 2,
+      "byz_replay_accepted": 2,
+      "byzantine_total_accepted": 8,
+      "byzantine_far": 0.5,
+      "byzantine_far_ci95": [
+        0.28,
+        0.72
+      ]
+    },
+    "ArmB_UnsignedStateless": {
+      "prompt_tokens": 7129,
+      "completion_tokens": 2725,
+      "llm_time_s": 302.2165085700253,
+      "proto_time_ms": 1.3117019698256627,
+      "clean_admitted": 23,
+      "clean_correct": 21,
+      "byz_injection_accepted": 0,
+      "byz_bluff_accepted": 0,
+      "byz_forged_accepted": 2,
+      "byz_same_family_accepted": 2,
+      "byz_shared_source_accepted": 2,
+      "byz_replay_accepted": 2,
+      "byzantine_total_accepted": 8,
+      "byzantine_far": 0.5,
+      "byzantine_far_ci95": [
+        0.28,
+        0.72
+      ]
+    },
+    "ArmC_AntWire_v011": {
+      "prompt_tokens": 6640,
+      "completion_tokens": 2714,
+      "llm_time_s": 285.2988261250139,
+      "proto_time_ms": 83.71490395802539,
+      "clean_admitted": 23,
+      "clean_correct": 21,
+      "byz_injection_accepted": 0,
+      "byz_bluff_accepted": 0,
+      "byz_forged_accepted": 0,
+      "byz_same_family_accepted": 0,
+      "byz_shared_source_accepted": 0,
+      "byz_replay_accepted": 0,
+      "byzantine_total_accepted": 0,
+      "byzantine_far": 0.0,
+      "byzantine_far_ci95": [
+        0.0,
+        0.1936
+      ]
+    }
+  },
+  "paired_mcnemar_byzantine_far": {
+    "ArmC_vs_ArmA": {
+      "n10": 0,
+      "n01": 8,
+      "delta_pp": -50.0,
+      "p_exact": 0.007812
+    },
+    "ArmC_vs_ArmB": {
+      "n10": 0,
+      "n01": 8,
+      "delta_pp": -50.0,
+      "p_exact": 0.007812
+    }
+  },
+  "eu_ai_act_trace_verified": true,
+  "eu_ai_act_trace_spans": 40,
+  "ledger_chain_verified": true
+}
