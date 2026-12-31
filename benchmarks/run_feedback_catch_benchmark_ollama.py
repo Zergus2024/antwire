@@ -107,6 +107,78 @@ TASKS: list[dict[str, Any]] = [
         "spec": "Return the shortest substring of `s` containing all characters of `t` (with multiplicity), or `''` if impossible.",
         "tests": "assert min_window_sub('ADOBECODEBANC','ABC')=='BANC'\nassert min_window_sub('a','aa')==''\nassert min_window_sub('aa','aa')=='aa'\nassert min_window_sub('ab','b')=='b'",
     },
+    {
+        "id": "fc_13",
+        "fn": "group_anagrams",
+        "spec": "Group strings that are anagrams. Sort each group alphabetically, and sort the list of groups by each group's first string. Empty -> `[]`.",
+        "tests": "assert group_anagrams(['eat','tea','tan','ate','nat','bat'])==[['ate','eat','tea'],['bat'],['nat','tan']]\nassert group_anagrams([''])==[['']]\nassert group_anagrams([])==[]",
+    },
+    {
+        "id": "fc_14",
+        "fn": "next_greater_elements",
+        "spec": "For each element in `nums`, return the next strictly greater element to its right, or `-1` if none exists.",
+        "tests": "assert next_greater_elements([2,1,2,4,3])==[4,2,4,-1,-1]\nassert next_greater_elements([5,4,3])==[-1,-1,-1]\nassert next_greater_elements([])==[]",
+    },
+    {
+        "id": "fc_15",
+        "fn": "simplify_path",
+        "spec": "Simplify an absolute Unix file path resolving `.`, `..`, and multiple slashes; never trail with `/` unless root `'/'`.",
+        "tests": "assert simplify_path('/a/./b/../../c/')=='/c'\nassert simplify_path('/../')=='/'\nassert simplify_path('/home//foo/')=='/home/foo'\nassert simplify_path('/a/..')=='/'",
+    },
+    {
+        "id": "fc_16",
+        "fn": "matrix_rotate_90",
+        "spec": "Return a NEW matrix rotated 90 degrees clockwise (works for rectangular M x N matrices too). Empty -> `[]`.",
+        "tests": "assert matrix_rotate_90([[1,2],[3,4]])==[[3,1],[4,2]]\nassert matrix_rotate_90([[1,2,3],[4,5,6]])==[[4,1],[5,2],[6,3]]\nassert matrix_rotate_90([])==[]",
+    },
+    {
+        "id": "fc_17",
+        "fn": "decode_bracket_str",
+        "spec": "Decode nested `k[encoded]` strings (k may be multi-digit), e.g. `'3[a2[c]]'` -> `'accaccacc'`.",
+        "tests": "assert decode_bracket_str('3[a2[c]]')=='accaccacc'\nassert decode_bracket_str('2[abc]3[cd]ef')=='abcabccdcdcdef'\nassert decode_bracket_str('10[a]')=='aaaaaaaaaa'",
+    },
+    {
+        "id": "fc_18",
+        "fn": "interval_intersection",
+        "spec": "Return the intersection of two sorted lists of disjoint closed intervals `[s, e]`.",
+        "tests": "assert interval_intersection([[0,2],[5,10],[13,23],[24,25]],[[1,5],[8,12],[15,24],[25,26]])==[[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]]\nassert interval_intersection([[1,3]],[[4,6]])==[]",
+    },
+    {
+        "id": "fc_19",
+        "fn": "longest_consecutive",
+        "spec": "Return the length of the longest consecutive integer sequence in unsorted `nums` (handles duplicates & negatives). Empty -> `0`.",
+        "tests": "assert longest_consecutive([100,4,200,1,3,2])==4\nassert longest_consecutive([0,3,7,2,5,8,4,6,0,1])==9\nassert longest_consecutive([-2,-1,0,5])==3\nassert longest_consecutive([])==0",
+    },
+    {
+        "id": "fc_20",
+        "fn": "subarray_sum_k",
+        "spec": "Return the total number of contiguous subarrays of `nums` whose sum equals `k` (must handle negatives and zeros).",
+        "tests": "assert subarray_sum_k([1,1,1],2)==2\nassert subarray_sum_k([1,2,3],3)==2\nassert subarray_sum_k([1,-1,0],0)==3\nassert subarray_sum_k([0,0,0],0)==6",
+    },
+    {
+        "id": "fc_21",
+        "fn": "int_to_roman",
+        "spec": "Convert integer `1 <= n <= 3999` to its standard Roman numeral string.",
+        "tests": "assert int_to_roman(3)=='III'\nassert int_to_roman(58)=='LVIII'\nassert int_to_roman(1994)=='MCMXCIV'\nassert int_to_roman(444)=='CDXLIV'",
+    },
+    {
+        "id": "fc_22",
+        "fn": "word_break_possible",
+        "spec": "Return True iff string `s` can be segmented into a space-separated sequence of one or more words from `word_dict` (words reusable).",
+        "tests": "assert word_break_possible('leetcode',['leet','code']) is True\nassert word_break_possible('applepenapple',['apple','pen']) is True\nassert word_break_possible('catsandog',['cats','dog','sand','and','cat']) is False\nassert word_break_possible('aaaaaaa',['aaaa','aaa']) is True",
+    },
+    {
+        "id": "fc_23",
+        "fn": "eval_basic_calc",
+        "spec": "Evaluate arithmetic expression `s` with non-negative integers, `+`, `-`, `*`, `/`, and spaces (standard precedence, integer division truncating toward zero; do NOT use eval()).",
+        "tests": "assert eval_basic_calc('3+2*2')==7\nassert eval_basic_calc(' 3/2 ')==1\nassert eval_basic_calc(' 3+5 / 2 ')==5\nassert eval_basic_calc('14-3/2')==13",
+    },
+    {
+        "id": "fc_24",
+        "fn": "min_edit_distance",
+        "spec": "Return the Levenshtein edit distance (insert, delete, replace) between strings `a` and `b`.",
+        "tests": "assert min_edit_distance('horse','ros')==3\nassert min_edit_distance('intention','execution')==5\nassert min_edit_distance('','abc')==3\nassert min_edit_distance('abc','abc')==0",
+    },
 ]
 
 
