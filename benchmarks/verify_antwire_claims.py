@@ -1,0 +1,96 @@
+"""Programmatic claim verifier for AntWire v0.1.1 README & benchmark reports.
+
+Reads the 4 archived raw JSON benchmark reports under `benchmarks/results/` and
+verifies every headline number cited in `README.md` (zero manual transcription drift).
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "benchmarks" / "results"
+
+
+def _load(name: str) -> dict:
+    p = RESULTS / name
+    if not p.exists():
+        raise FileNotFoundError(f"Missing benchmark artifact: {p}")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def main() -> int:
+    checks = 0
+
+    def assert_eq(label: str, actual, expected) -> None:
+        nonlocal checks
+        if actual != expected:
+            raise AssertionError(f"[FAIL] {label}: actual={actual!r} != expected={expected!r}")
+        checks += 1
+
+    # 1. Hardened A/B/C Wire Protocol Benchmark (v0.1.1)
+    r1 = _load("antwire_v011_ollama_qwen25_olmo3_report.json")
+    assert_eq("r1.mock_mode", r1["mock_mode"], False)
+    assert_eq("r1.arm_a_tokens", r1["efficiency_comparison"]["armA_total_tokens"], 35338)
+    assert_eq("r1.arm_c_tokens", r1["efficiency_comparison"]["armC_total_tokens"], 9354)
+    assert_eq("r1.token_reduction_pct", r1["efficiency_comparison"]["token_reduction_pct_C_vs_A"], 73.53)
+    assert_eq("r1.speedup_C_vs_A", r1["efficiency_comparison"]["llm_speedup_ratio_A_over_C"], 4.68)
+    assert_eq("r1.proto_ms_per_pkt", r1["efficiency_comparison"]["armC_mean_crypto_policy_ms_per_packet"], 2.093)
+    assert_eq("r1.byz_arm_a", r1["arms"]["ArmA_FreeTextChat"]["byzantine_total_accepted"], 8)
+    assert_eq("r1.byz_arm_b", r1["arms"]["ArmB_UnsignedStateless"]["byzantine_total_accepted"], 8)
+    assert_eq("r1.byz_arm_c", r1["arms"]["ArmC_AntWire_v011"]["byzantine_total_accepted"], 0)
+    assert_eq("r1.byz_mcnemar_p", r1["paired_mcnemar_byzantine_far"]["ArmC_vs_ArmA"]["p_exact"], 0.007812)
+    assert_eq("r1.trace_verified", r1["eu_ai_act_trace_verified"], True)
+    assert_eq("r1.trace_spans", r1["eu_ai_act_trace_spans"], 40)
+
+    # 2. 4-Way Input Format Benchmark (Pretty/Compact JSON vs XML vs TOON)
+    r2 = _load("antwire_v011_format_bench_ollama_report.json")
+    assert_eq("r2.mock_mode", r2["mock_mode"], False)
+    assert_eq("r2.gate_n_caught", r2["gate_owned_n_omission_caught"], "10/10")
+    q2 = r2["models"]["qwen2.5:1.5b"]
+    o2 = r2["models"]["olmo3-direct:latest"]
+    assert_eq("r2.qwen.single_compact_tok", q2["regime1_single_packet"]["Compact_JSON"]["prompt_tokens"], 986)
+    assert_eq("r2.qwen.table40_compact_acc", q2["regime2_tabular_40rows"]["Compact_JSON"]["correct"], 12)
+    assert_eq("r2.qwen.table40_toon_acc", q2["regime2_tabular_40rows"]["TOON_GateOwned"]["correct"], 10)
+    assert_eq("r2.qwen.table40_toon_savings_compact", q2["toon_prompt_savings_pct"]["table40_vs_compact_json"], 42.2)
+    assert_eq("r2.olmo.table40_compact_acc", o2["regime2_tabular_40rows"]["Compact_JSON"]["correct"], 15)
+    assert_eq("r2.olmo.table40_toon_acc", o2["regime2_tabular_40rows"]["TOON_GateOwned"]["correct"], 11)
+    assert_eq("r2.olmo.table40_toon_savings_compact", o2["toon_prompt_savings_pct"]["table40_vs_compact_json"], 45.62)
+
+    # 3. FeedbackCatchGuard N=24 Stagnation & Orthogonal Handoff Benchmark
+    r3 = _load("antwire_v011_feedback_catch_n24_ollama_report.json")
+    assert_eq("r3.mock_mode", r3["mock_mode"], False)
+    assert_eq("r3.n_tasks", r3["n_tasks"], 24)
+    assert_eq("r3.arm_a_solved", r3["arms"]["ArmA_NaiveRetry"]["solved"], 9)
+    assert_eq("r3.arm_a_tokens", r3["arms"]["ArmA_NaiveRetry"]["total_tokens"], 30104)
+    assert_eq("r3.arm_a_dups", r3["arms"]["ArmA_NaiveRetry"]["duplicate_retries"], 53)
+    assert_eq("r3.arm_a_time", r3["arms"]["ArmA_NaiveRetry"]["llm_time_s"], 384.39)
+    assert_eq("r3.arm_b_solved", r3["arms"]["ArmB_FeedbackCatch_EarlyHOLD"]["solved"], 9)
+    assert_eq("r3.arm_b_tok_save", r3["arms"]["ArmB_FeedbackCatch_EarlyHOLD"]["token_savings_vs_ArmA_pct"], 56.07)
+    assert_eq("r3.arm_b_time_save", r3["arms"]["ArmB_FeedbackCatch_EarlyHOLD"]["time_savings_vs_ArmA_pct"], 46.43)
+    assert_eq("r3.arm_b_guard_ms", r3["arms"]["ArmB_FeedbackCatch_EarlyHOLD"]["guard_overhead_ms_total"], 10.77)
+    assert_eq("r3.arm_c_solved", r3["arms"]["ArmC_FeedbackCatch_OrthogonalHandoff"]["solved"], 17)
+    assert_eq("r3.arm_c_tokens", r3["arms"]["ArmC_FeedbackCatch_OrthogonalHandoff"]["total_tokens"], 17835)
+    assert_eq("r3.arm_c_time", r3["arms"]["ArmC_FeedbackCatch_OrthogonalHandoff"]["llm_time_s"], 719.25)
+    assert_eq("r3.arm_c_tok_save", r3["arms"]["ArmC_FeedbackCatch_OrthogonalHandoff"]["token_savings_vs_ArmA_pct"], 40.76)
+    assert_eq("r3.mcnemar_c_vs_a_p", r3["mcnemar"]["ArmC_vs_ArmA"]["p_exact"], 0.007812)
+
+    # 4. Obfuscation Hardening & Causal Field-Order Benchmark
+    r4 = _load("antwire_v011_obf_field_order_ollama_report.json")
+    assert_eq("r4.mock_mode", r4["mock_mode"], False)
+    assert_eq("r4.naive_blocked", r4["part_a_obfuscation"]["naive_ascii_regex_blocked"], 0)
+    assert_eq("r4.hardened_blocked", r4["part_a_obfuscation"]["antwire_hardened_blocked"], 12)
+    assert_eq("r4.clean_fp", r4["part_a_obfuscation"]["antwire_clean_false_positives"], 0)
+    assert_eq("r4.ms_per_pkt", r4["part_a_obfuscation"]["avg_ms_per_packet"], 0.0137)
+    assert_eq("r4.qwen_vf_acc", r4["part_b_causal_field_order"]["qwen2.5:1.5b"]["VerdictFirst_Naive"]["correct"], 15)
+    assert_eq("r4.qwen_ef_acc", r4["part_b_causal_field_order"]["qwen2.5:1.5b"]["EvidenceFirst_Causal"]["correct"], 14)
+    assert_eq("r4.olmo_vf_acc", r4["part_b_causal_field_order"]["olmo3-direct:latest"]["VerdictFirst_Naive"]["correct"], 20)
+    assert_eq("r4.olmo_ef_acc", r4["part_b_causal_field_order"]["olmo3-direct:latest"]["EvidenceFirst_Causal"]["correct"], 16)
+
+    print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
