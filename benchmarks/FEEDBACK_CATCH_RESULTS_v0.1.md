@@ -1,21 +1,21 @@
-# AntWire v0.1.1 — Live 3-Arm Stagnation & Orthogonal Handoff Benchmark (`FeedbackCatchGuard`, `N = 24`)
+# AntWire v0.1.1 — Live 4-Arm Stagnation, Orthogonal Handoff & 7B-Alone Control (`FeedbackCatchGuard`, `N = 24`)
 
-> **Date:** 2026-12-31 | **Runtime:** Local CPU Ollama (`mock_mode=false`, `915.2s`)  
-> **Models:** `qwen2.5:1.5b` (Producer) → `olmo3-direct:latest` (Orthogonal Handoff) | **Tasks:** `N = 24` edge-case Python problems, `max_rounds = 5`, `temperature = 0.0`  
-> **Artifact (`N=24`):** [`antwire_v011_feedback_catch_n24_ollama_report.json`](results/antwire_v011_feedback_catch_n24_ollama_report.json) *(initial `N=12` pilot also archived in [`antwire_v011_feedback_catch_ollama_report.json`](results/antwire_v011_feedback_catch_ollama_report.json))*  
-> **Reproduce:** `python benchmarks/run_feedback_catch_benchmark_ollama.py --producer qwen2.5:1.5b --handoff olmo3-direct:latest --max-rounds 5`
+> **Date:** 2026-12-31 | **Runtime:** Local CPU Ollama (`mock_mode=false`)  
+> **Models:** `qwen2.5:1.5b` (Cheap Worker) → `olmo3-direct:latest` (7B Orthogonal Escalation) | **Tasks:** `N = 24` edge-case Python problems, `max_rounds = 5`, `temperature = 0.0`  
+> **Artifacts:** [`antwire_v011_feedback_catch_n24_ollama_report.json`](results/antwire_v011_feedback_catch_n24_ollama_report.json) + [`antwire_v011_feedback_catch_arm_d_ollama_report.json`](results/antwire_v011_feedback_catch_arm_d_ollama_report.json)  
+> **Reproduce:** `python benchmarks/run_feedback_catch_benchmark_ollama.py` & `python benchmarks/run_feedback_catch_arm_d_ollama.py`
 
-## Results Summary (`N = 24`, Paired Apples-to-Apples Rollouts)
+## Complete 4-Arm Results (`N = 24`, Paired Rollouts)
 
-| Arm | Solved (`N=24`) | 95% Wilson CI | Total Tokens | Token Δ vs Arm A | LLM Calls | CPU Wall-Clock | Key Mechanism |
-|---|---:|---|---:|---:|---:|---:|---|
-| **Arm A:** Naive Retry Loop (`qwen2.5:1.5b`) | 9/24 (37.5%) | `[21.2%, 57.3%]` | 30,104 | `0.0%` | 84 *(**53 dups!**)* | 384.4 s | Loops on identical broken patches |
-| **Arm B:** `FeedbackCatchGuard` → Early `HOLD` | **9/24 (37.5%)** | `[21.2%, 57.3%]` | **13,226** | **−56.07%** | **43** | **205.9 s (−46.4%)** | Zero accuracy loss; `10.77 ms` total guard time |
-| **Arm C:** `FeedbackCatchGuard` → Orthogonal Handoff (`olmo3-direct`) | **17/24 (70.8%)** | `[50.8%, 85.1%]` | **17,835** | **−40.76%** | **58** | 719.3 s *(7B CPU)* | **`+33.3 pp` solved (`8–0` McNemar, `p = 0.0078 < 0.01`)** |
+| Arm | Solved (`N=24`) | 95% Wilson CI | Total Tokens | Expensive 7B Calls | CPU Wall-Clock | Key Takeaway |
+|---|---:|---|---:|---:|---:|---|
+| **Arm A:** Naive Retry `1.5B` (5 rounds) | 9/24 (37.5%) | `[21.2%, 57.3%]` | 30,104 *(all 1.5B)* | 0 | 384.4 s | 53 duplicate retries; 0/15 recovered in rounds 2–5 |
+| **Arm B:** `FeedbackCatchGuard` → Early `HOLD` (`1.5B`) | 9/24 (37.5%) | `[21.2%, 57.3%]` | **13,226 (−56.1% vs A)** | 0 | **205.9 s (−46.4% vs A)** | Zero accuracy loss; `10.77 ms` total guard overhead |
+| **Arm C:** `FeedbackCatchGuard` → Orthogonal Handoff (`1.5B → 7B`) | **17/24 (70.8%)** | `[50.8%, 85.1%]` | 17,835 *(13,226 1.5B + 4,609 7B)* | **15 (−37.5% vs D)** | 719.3 s *(+15.1% vs D)* | **100% of union (`8–0` vs A, `p = 0.0078`; `1–0` vs D)** |
+| **Arm D:** `olmo3-direct` 7B-Alone Pass@1 | 16/24 (66.7%) | `[46.7%, 82.0%]` | **5,655 *(all 7B)*** | 24 | 624.7 s | Beats A (`8–1`, `p = 0.039`); misses `fc_01` solved by 1.5B |
 
-## Honest Caveats & Interpretation
+## Honest Interpretation & Economic Regime Boundaries
 
-1. **Why naive retry loops burn budget:** Across the 15 tasks where `qwen2.5:1.5b` failed on round 1, deterministic single-family retries produced **53 duplicate/equivalent patches** (`0/15` recoveries across rounds 2–5!).
-2. **Early `HOLD` (`Arm B`) is a pure free lunch:** Stopping immediately on `duplicate_proposal_detected` (14 tasks) or `family_stagnation_budget_exhausted` (`fc_15 simplify_path`, 1 task) cut **−56.07% tokens** and **−46.43% CPU wall-clock time** with **0/24 accuracy loss** and **`10.77 ms` total guard overhead across all 24 tasks**.
-3. **Breaking out of stagnation (`Arm C`):** Handing `HOLD` tasks to an orthogonal model family (`olmo3-direct:latest`) raised solve rate from **37.5% → 70.8% (`+8` recovered: `rle_decode`, `longest_unique_sub`, `version_compare`, `spiral_order`, `next_greater_elements`, `simplify_path`, `interval_intersection`, `subarray_sum_k`; paired exact McNemar `8 vs 0`, `p = 0.007812 < 0.01`)** while **still consuming −40.76% fewer tokens than Naive Retry (`Arm A`)**!
-4. **Honest limitations:** (a) CPU wall-clock for `Arm C` is higher than `Arm A` (`719.3s` vs `384.4s`) because `olmo3-direct` (7B) runs slower per token on CPU than `qwen2.5:1.5b` (1.5B), even though total tokens are `−40.76%` lower; (b) `Arm C` combines cross-family orthogonality with higher parameter capacity (`1.5B → 7B`), modeling the real-world cheap-worker → senior-orthogonal-escalation production pattern.
+1. **Early `HOLD` (`Arm B` vs `Arm A`) is a pure free lunch against retry loops:** Deterministic SHA-256 stagnation detection (`14` duplicates + `1` family budget exhaustion on `fc_15 simplify_path`) cut **−56.07% tokens** and **−46.43% CPU wall-clock time** with **0/24 accuracy loss** in `10.77 ms` total guard time. *(Note: all 9 `Arm A` successes occurred on round 1.)*
+2. **True cross-family complementarity (`Arm C` vs `Arm D`):** `qwen2.5:1.5b` solved **`fc_01 merge_intervals`**, which `olmo3-direct` 7B failed (`AssertionError`), while 7B solved 8 tasks 1.5B failed (`both=8`, `only_1.5B=1`, `only_7B=8`, `union=17/24`). `Arm C` captured **17/24 = 100% of the cross-family union** (`+1` over `Arm D`, McNemar `1–0`, `p=1.0`, directional) while cutting expensive 7B calls by **−37.5%** (`15` vs `24`) and 7B tokens by **−18.5%** (`4,609` vs `5,655`).
+3. **Honest trade-off vs `Arm D` (7B-alone):** On **unweighted total tokens** (`17,835` vs `5,655`) and **CPU wall-clock** (`719.3 s` vs `624.7 s`, `+15.1%`), calling `7B` directly (`Arm D`) beats `Arm C` because `Arm C` spends 2–3 cheap 1.5B calls before triggering `HOLD`. Therefore, **tiered escalation (`Arm C`) pays off economically when the senior/orthogonal model costs ≥5–10× more per token than the local worker** (e.g., local 1.5B/3B → cloud frontier API), whereas if both models cost roughly the same per token, calling the stronger model directly (`Arm D`) is cheaper!

@@ -1,0 +1,297 @@
+{
+  "benchmark": "AntWire_v011_FeedbackCatch_ArmD_7BAlone_Control",
+  "mock_mode": false,
+  "model": "olmo3-direct:latest",
+  "n_tasks": 24,
+  "elapsed_s": 625.12,
+  "ArmD_7BAlone_Pass1": {
+    "solved": 16,
+    "n": 24,
+    "rate": 0.6667,
+    "ci95": [
+      0.4671,
+      0.8203
+    ],
+    "total_tokens": 5655,
+    "llm_time_s": 624.69,
+    "llm_calls": 24
+  },
+  "comparison_vs_archived_N24": {
+    "ArmA_15B_NaiveRetry": {
+      "solved": 9,
+      "tokens": 30104,
+      "time_s": 384.39
+    },
+    "ArmC_Handoff_15B_to_7B": {
+      "solved": 17,
+      "tokens": 17835,
+      "time_s": 719.25
+    },
+    "ArmD_7B_Alone_Pass1": {
+      "solved": 16,
+      "tokens": 5655,
+      "time_s": 624.69
+    },
+    "ArmC_vs_ArmD_mcnemar": {
+      "n10_a_only": 1,
+      "n01_b_only": 0,
+      "p_exact": 1.0
+    },
+    "ArmD_vs_ArmA_mcnemar": {
+      "n10_a_only": 8,
+      "n01_b_only": 1,
+      "p_exact": 0.039062
+    },
+    "cross_family_overlap_A_vs_D": {
+      "both_15b_and_7b": 8,
+      "only_15b_solved": 1,
+      "only_7b_solved": 8,
+      "union_15b_or_7b": 17
+    },
+    "ArmC_time_delta_vs_ArmD_pct": 15.14,
+    "ArmC_tokens_delta_vs_ArmD_pct": 215.38
+  },
+  "per_task": [
+    {
+      "task_id": "fc_01",
+      "fn": "merge_intervals",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 215,
+      "arm_d_time_s": 29.28,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_02",
+      "fn": "roman_to_int",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 211,
+      "arm_d_time_s": 20.11,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_03",
+      "fn": "rle_decode",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 229,
+      "arm_d_time_s": 23.66,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_04",
+      "fn": "eval_rpn",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 259,
+      "arm_d_time_s": 28.73,
+      "arm_d_err": "TypeError: unsupported operand type(s) for ^: 'float' and 'float'"
+    },
+    {
+      "task_id": "fc_05",
+      "fn": "balanced_brackets",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 212,
+      "arm_d_time_s": 18.53,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_06",
+      "fn": "longest_unique_sub",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 205,
+      "arm_d_time_s": 21.75,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_07",
+      "fn": "flatten_depth",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 215,
+      "arm_d_time_s": 20.38,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_08",
+      "fn": "parse_csv_line",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 247,
+      "arm_d_time_s": 26.92,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_09",
+      "fn": "top_k_frequent",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 163,
+      "arm_d_time_s": 13.28,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_10",
+      "fn": "version_compare",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 240,
+      "arm_d_time_s": 23.65,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_11",
+      "fn": "spiral_order",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 349,
+      "arm_d_time_s": 49.06,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_12",
+      "fn": "min_window_sub",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 361,
+      "arm_d_time_s": 50.39,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_13",
+      "fn": "group_anagrams",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 203,
+      "arm_d_time_s": 19.26,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_14",
+      "fn": "next_greater_elements",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 200,
+      "arm_d_time_s": 19.68,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_15",
+      "fn": "simplify_path",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 181,
+      "arm_d_time_s": 15.79,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_16",
+      "fn": "matrix_rotate_90",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 194,
+      "arm_d_time_s": 18.67,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_17",
+      "fn": "decode_bracket_str",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 239,
+      "arm_d_time_s": 25.41,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_18",
+      "fn": "interval_intersection",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 257,
+      "arm_d_time_s": 31.9,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_19",
+      "fn": "longest_consecutive",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 213,
+      "arm_d_time_s": 21.82,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_20",
+      "fn": "subarray_sum_k",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 215,
+      "arm_d_time_s": 22.48,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_21",
+      "fn": "int_to_roman",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 265,
+      "arm_d_time_s": 33.03,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_22",
+      "fn": "word_break_possible",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 206,
+      "arm_d_time_s": 20.16,
+      "arm_d_err": ""
+    },
+    {
+      "task_id": "fc_23",
+      "fn": "eval_basic_calc",
+      "arm_a_15b_solved": 0,
+      "arm_c_handoff_solved": 0,
+      "arm_d_7b_alone_solved": 0,
+      "arm_d_tokens": 267,
+      "arm_d_time_s": 30.02,
+      "arm_d_err": "AssertionError"
+    },
+    {
+      "task_id": "fc_24",
+      "fn": "min_edit_distance",
+      "arm_a_15b_solved": 1,
+      "arm_c_handoff_solved": 1,
+      "arm_d_7b_alone_solved": 1,
+      "arm_d_tokens": 309,
+      "arm_d_time_s": 40.72,
+      "arm_d_err": ""
+    }
+  ],
+  "source_sha256": "3d24f419e32a0e161f4cc70c2381c682d03de6138e435907b00b4461121f4d45"
+}

@@ -88,6 +88,16 @@ def main() -> int:
     assert_eq("r4.olmo_vf_acc", r4["part_b_causal_field_order"]["olmo3-direct:latest"]["VerdictFirst_Naive"]["correct"], 20)
     assert_eq("r4.olmo_ef_acc", r4["part_b_causal_field_order"]["olmo3-direct:latest"]["EvidenceFirst_Causal"]["correct"], 16)
 
+    # 5. FeedbackCatchGuard Arm D (7B-Alone Pass@1) Control
+    r5 = _load("antwire_v011_feedback_catch_arm_d_ollama_report.json")
+    assert_eq("r5.mock_mode", r5["mock_mode"], False)
+    assert_eq("r5.arm_d_solved", r5["ArmD_7BAlone_Pass1"]["solved"], 16)
+    assert_eq("r5.arm_d_tokens", r5["ArmD_7BAlone_Pass1"]["total_tokens"], 5655)
+    assert_eq("r5.arm_d_time", r5["ArmD_7BAlone_Pass1"]["llm_time_s"], 624.69)
+    assert_eq("r5.only_15b_solved", r5["comparison_vs_archived_N24"]["cross_family_overlap_A_vs_D"]["only_15b_solved"], 1)
+    assert_eq("r5.union_solved", r5["comparison_vs_archived_N24"]["cross_family_overlap_A_vs_D"]["union_15b_or_7b"], 17)
+    assert_eq("r5.arm_d_vs_a_p", r5["comparison_vs_archived_N24"]["ArmD_vs_ArmA_mcnemar"]["p_exact"], 0.039062)
+
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
 
