@@ -4,11 +4,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Generic, TypeVar
 
 PROTOCOL_VERSION = "antwire/0.1"
+_SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 class EutState(str, Enum):
@@ -124,10 +126,12 @@ class EvidenceCertificate:
             raise ValueError("EvidenceCertificate.method must be non-empty.")
         if not self.oracle_version.strip():
             raise ValueError("EvidenceCertificate.oracle_version must be non-empty.")
-        if not self.evidence_digest_sha256.strip():
-            raise ValueError("EvidenceCertificate.evidence_digest_sha256 must be non-empty.")
-        if not self.source_ids:
-            raise ValueError("EvidenceCertificate.source_ids must contain at least one source identifier.")
+        if not _SHA256_HEX_RE.match(self.evidence_digest_sha256):
+            raise ValueError(
+                "EvidenceCertificate.evidence_digest_sha256 must be a valid 64-character hex SHA-256 digest."
+            )
+        if not self.source_ids or any(not str(s).strip() for s in self.source_ids):
+            raise ValueError("EvidenceCertificate.source_ids must contain at least one non-empty source identifier.")
 
     def to_dict(self) -> dict[str, Any]:
         return {

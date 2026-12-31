@@ -6,8 +6,11 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from .crypto import AgentKeyRegistry, EnclaveKeyPair
-from .types import AntPacket, sha256_canonical
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from .crypto import ALLOWED_AUDIT_ROLES, AgentKeyRegistry, EnclaveKeyPair
+from .types import AntPacket, canonical_json_bytes, sha256_canonical
 
 
 @dataclass(frozen=True)
@@ -137,8 +140,9 @@ class InterModelTracer:
         """Exports the complete trace in deterministic JSONL format for external auditors/SIEM."""
         return "\n".join(json.dumps(s.to_dict(), sort_keys=True, ensure_ascii=False) for s in self.spans)
 
-    def verify_trace(self, registry: AgentKeyRegistry | None = None) -> bool:
-        """Verifies hash-chain continuity and Ed25519 auditor signatures across all spans."""
+    def verify_trace(self, registry: AgentKeyRegistry | None = None, require_signatures: bool | None = None) -> bool:
+        """Verifies hash-chain continuity and mandatory Ed25519 auditor signatures & roles across all spans."""
+        enforce_sig = (registry is not None) if require_signatures is None else require_signatures
         expected_prev = "0" * 64
         for s in self.spans:
             if s.prev_span_sha256 != expected_prev:
@@ -148,8 +152,13 @@ class InterModelTracer:
             calc = sha256_canonical(body)
             if calc != s.span_sha256:
                 return False
-            if s.signature_ed25519_hex and registry is not None:
-                if not s.auditor_id or not registry.verify_signature(
+            if enforce_sig:
+                if not s.auditor_id or not s.signature_ed25519_hex or registry is None:
+                    return False
+                ident = registry.get(s.auditor_id)
+                if ident is None or ident.role not in ALLOWED_AUDIT_ROLES or registry.is_revoked(s.auditor_id):
+                    return False
+                if not registry.verify_signature(
                     s.auditor_id,
                     {**body, "span_sha256": calc},
                     s.signature_ed25519_hex,
@@ -157,3 +166,66 @@ class InterModelTracer:
                     return False
             expected_prev = calc
         return expected_prev == self._prev_hash
+
+
+def verify_jsonl_trace(
+    jsonl_text: str,
+    *,
+    pubkey_hex: str | None = None,
+    registry: AgentKeyRegistry | None = None,
+    require_signatures: bool = True,
+) -> tuple[bool, str, int]:
+    """Standalone offline verifier for exported AntWire JSONL traces (`antwire verify trace.jsonl`).
+
+    Verifies:
+      1. Valid JSONL structure and non-empty trace;
+      2. Exact SHA-256 hash-chain continuity (`prev_span_sha256` -> `span_sha256`) on every span;
+      3. Mandatory Ed25519 auditor signatures against either a raw `--pubkey <hex>` or a Root-CA `AgentKeyRegistry`
+         (checking `role in {GATE, AUDITOR}` and non-revocation when `registry` is supplied).
+    """
+    raw_lines = [ln.strip() for ln in jsonl_text.splitlines() if ln.strip()]
+    if not raw_lines:
+        return False, "Empty JSONL trace.", 0
+
+    raw_pub: Ed25519PublicKey | None = None
+    if pubkey_hex is not None:
+        try:
+            raw_pub = Ed25519PublicKey.from_public_bytes(bytes.fromhex(pubkey_hex.strip()))
+        except ValueError as exc:
+            return False, f"Invalid Ed25519 public key hex: {exc}", 0
+
+    expected_prev = "0" * 64
+    for idx, line in enumerate(raw_lines):
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError as exc:
+            return False, f"Invalid JSON on line {idx + 1}: {exc}", idx
+        if not isinstance(d, dict):
+            return False, f"Span on line {idx + 1} is not a JSON object.", idx
+        if d.get("prev_span_sha256") != expected_prev:
+            return False, f"Broken prev_span_sha256 chain link at span #{idx + 1}.", idx
+        body = {k: d[k] for k in d if k not in ("span_sha256", "auditor_id", "signature_ed25519_hex")}
+        calc = sha256_canonical(body)
+        if calc != d.get("span_sha256"):
+            return False, f"Tampered span_sha256 digest at span #{idx + 1}.", idx
+        if require_signatures:
+            auditor_id = d.get("auditor_id")
+            sig_hex = d.get("signature_ed25519_hex")
+            if not auditor_id or not sig_hex:
+                return False, f"Missing auditor_id or signature_ed25519_hex at span #{idx + 1}.", idx
+            signed_obj = {**body, "span_sha256": calc}
+            if registry is not None:
+                ident = registry.get(auditor_id)
+                if ident is None or ident.role not in ALLOWED_AUDIT_ROLES or registry.is_revoked(auditor_id):
+                    return False, f"Unauthorized or revoked auditor {auditor_id!r} at span #{idx + 1}.", idx
+                if not registry.verify_signature(auditor_id, signed_obj, sig_hex):
+                    return False, f"Invalid Ed25519 signature at span #{idx + 1}.", idx
+            elif raw_pub is not None:
+                try:
+                    raw_pub.verify(bytes.fromhex(sig_hex), canonical_json_bytes(signed_obj))
+                except (ValueError, InvalidSignature):
+                    return False, f"Invalid Ed25519 signature for provided pubkey at span #{idx + 1}.", idx
+            else:
+                return False, "Signature verification required: supply pubkey_hex or registry.", idx
+        expected_prev = calc
+    return True, f"VERIFIED ({len(raw_lines)} spans, head={expected_prev[:16]}...)", len(raw_lines)

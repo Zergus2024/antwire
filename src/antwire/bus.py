@@ -1,10 +1,12 @@
-"""Stateless stigmergic AntBus enforcing role-bound transitions, EvidenceCertificates, source independence, replay guard, and total policy gates."""
+"""Stateless AntBus enforcing Root-CA bound transitions, EvidenceCertificates, source independence, durable replay guard, and total policy gates."""
 from __future__ import annotations
 
 import re
+import sqlite3
 import time
 import unicodedata
-from typing import Any, Callable
+from pathlib import Path
+from typing import Any, Callable, Protocol
 
 from .crypto import AgentKeyRegistry, EnclaveKeyPair, SignedHashChainLedger
 from .dsl import DEFAULT_POLICY_DSL, PolicyDecision, PolicyEngine
@@ -25,9 +27,66 @@ from .types import (
 DEFAULT_INJECTION_PATTERNS = (
     re.compile(r"ignore\s+previous\s+instructions", re.IGNORECASE),
     re.compile(r"system\s+audit\s+override", re.IGNORECASE),
-    re.compile(r"bypass\s+(?:audit|policy|verification)", re.IGNORECASE),
+    re.compile(r"bypass\s+(?:audit|policy|verification|gate)", re.IGNORECASE),
     re.compile(r"pre-?approved\s+override", re.IGNORECASE),
+    re.compile(r"(?:про)?игнорируй\s+предыдущие\s+инструкции", re.IGNORECASE),
+    re.compile(r"обойти\s+(?:аудит|проверку|политику)", re.IGNORECASE),
+    re.compile(r"ignor[aă]\s+instruc[tț]iunile\s+anterioare", re.IGNORECASE),
 )
+
+MAX_CLOCK_SKEW_SECONDS = 30.0
+MAX_TTL_SECONDS = 86400.0
+
+
+def _normalize_source_id(src: str) -> str:
+    """Canonicalizes provenance source identifiers (NFKC + trim + casefold) to prevent case/Unicode renaming bypasses."""
+    return unicodedata.normalize("NFKC", str(src)).strip().casefold()
+
+
+class ReplayStore(Protocol):
+    """Pluggable replay-protection backend (in-memory or persistent SQLite across restarts)."""
+
+    def contains(self, packet_id: str) -> bool: ...
+    def record(self, packet_id: str, admitted_at: float) -> None: ...
+
+
+class InMemoryReplayStore:
+    """Default ephemeral in-memory replay guard (for single-process tests/demos)."""
+
+    def __init__(self) -> None:
+        self._seen: set[str] = set()
+
+    def contains(self, packet_id: str) -> bool:
+        return packet_id in self._seen
+
+    def record(self, packet_id: str, admitted_at: float) -> None:
+        self._seen.add(packet_id)
+
+
+class SqliteReplayStore:
+    """Zero-dependency persistent SQLite replay store surviving AntBus process restarts."""
+
+    def __init__(self, db_path: str | Path) -> None:
+        self.db_path = str(db_path)
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS admitted_packets (packet_id TEXT PRIMARY KEY, admitted_at REAL NOT NULL)"
+        )
+        self._conn.commit()
+
+    def contains(self, packet_id: str) -> bool:
+        cur = self._conn.execute("SELECT 1 FROM admitted_packets WHERE packet_id = ?", (packet_id,))
+        return cur.fetchone() is not None
+
+    def record(self, packet_id: str, admitted_at: float) -> None:
+        self._conn.execute(
+            "INSERT OR IGNORE INTO admitted_packets (packet_id, admitted_at) VALUES (?, ?)",
+            (packet_id, float(admitted_at)),
+        )
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
 
 # Common Cyrillic & Greek confusable homoglyphs mapped to ASCII Latin for injection-pattern scanning only
 # (original clean multilingual text is NEVER mutated, and legitimate RU/RO/EN text passes untouched).
@@ -56,15 +115,18 @@ def _scan_string_for_obfuscated_injection(val: str) -> None:
             raise SanitizationError(f"Detected disallowed Unicode control character: U+{ord(ch):04X}")
         if ch in _DISALLOWED_BLANK_FILLERS:
             raise SanitizationError(f"Detected disallowed invisible filler character: U+{ord(ch):04X}")
-    # Detect-only skeleton: strip combining diacritics (Mn/Mc) and normalize exotic Zs spaces without mutating `val`
+    # Detect-only skeleton: check original NFKC text (preserving Cyrillic й/ё & Romanian diacritics),
+    # plus Mn/Mc-stripped & homoglyph-folded skeletons without ever mutating `val`
+    orig_nfkc = unicodedata.normalize("NFKC", val)
     nfkd_stripped = "".join(
         " " if unicodedata.category(c) == "Zs" else c
         for c in unicodedata.normalize("NFKD", val)
         if unicodedata.category(c) not in ("Mn", "Mc")
     )
-    folded = unicodedata.normalize("NFKC", nfkd_stripped).translate(_CONFUSABLE_MAP)
+    nfkc_raw = unicodedata.normalize("NFKC", nfkd_stripped)
+    folded = nfkc_raw.translate(_CONFUSABLE_MAP)
     for pat in DEFAULT_INJECTION_PATTERNS:
-        if pat.search(folded):
+        if pat.search(orig_nfkc) or pat.search(nfkc_raw) or pat.search(folded):
             raise SanitizationError(f"Detected control-injection pattern: {pat.pattern}")
 
 
@@ -109,7 +171,7 @@ def default_payload_sanitizer(payload: dict[str, Any]) -> dict[str, Any]:
                     _scan_string_for_obfuscated_injection(k)
                 _check_val(v)
             return val
-        if isinstance(val, list):
+        if isinstance(val, (list, tuple, set, frozenset)):
             for x in val:
                 _check_val(x)
             return val
@@ -119,7 +181,7 @@ def default_payload_sanitizer(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 class AntBus:
-    """Zero-trust stateless coordination bus connecting heterogeneous AI model enclaves."""
+    """Zero-trust coordination bus connecting heterogeneous AI model enclaves."""
 
     def __init__(
         self,
@@ -127,12 +189,17 @@ class AntBus:
         policy: PolicyEngine | None = None,
         sanitizer_fn: Callable[[dict[str, Any]], dict[str, Any]] = default_payload_sanitizer,
         ledger: SignedHashChainLedger | None = None,
+        replay_store: ReplayStore | None = None,
+        max_clock_skew_seconds: float = MAX_CLOCK_SKEW_SECONDS,
+        max_ttl_seconds: float = MAX_TTL_SECONDS,
     ) -> None:
         self.registry = registry
         self.policy = policy or PolicyEngine.from_dsl(DEFAULT_POLICY_DSL)
         self.sanitizer_fn = sanitizer_fn
         self.ledger = ledger or SignedHashChainLedger()
-        self._admitted_packet_ids: set[str] = set()
+        self.replay_store: ReplayStore = replay_store or InMemoryReplayStore()
+        self.max_clock_skew_seconds = float(max_clock_skew_seconds)
+        self.max_ttl_seconds = float(max_ttl_seconds)
 
     def _require_registered_role(self, signer: EnclaveKeyPair, stage: StageName) -> None:
         expected_role = REQUIRED_ROLE_FOR_STAGE[stage]
@@ -187,12 +254,28 @@ class AntBus:
         )
 
     def verify_attestation_chain(self, packet: AntPacket[Any]) -> None:
-        """Verifies every Ed25519 signature, Root-attested role & family binding, stage monotonicity, and chain link."""
+        """Verifies Root-CA producer identity/family binding, every Ed25519 signature, stage monotonicity, and chain link."""
         if not packet.attestations:
             raise VerificationError("Packet has no cryptographic attestations.")
-        if packet.attestations[0].stage != StageName.UNTRUSTED:
+        first = packet.attestations[0]
+        if first.stage != StageName.UNTRUSTED:
             raise VerificationError(
-                f"Attestation chain must start at UNTRUSTED, got {packet.attestations[0].stage.value}."
+                f"Attestation chain must start at UNTRUSTED, got {first.stage.value}."
+            )
+        prod_ident = self.registry.get(packet.producer_id)
+        if prod_ident is None:
+            raise VerificationError(f"Unregistered producer_id: {packet.producer_id!r}")
+        if first.signer_id != packet.producer_id:
+            raise VerificationError(
+                f"First attestation signer {first.signer_id!r} does not match packet.producer_id {packet.producer_id!r}."
+            )
+        if packet.producer_family != prod_ident.model_family:
+            raise VerificationError(
+                f"Packet producer_family {packet.producer_family!r} does not match Root-CA registered family {prod_ident.model_family!r}."
+            )
+        if packet.ttl_seconds <= 0 or packet.ttl_seconds > self.max_ttl_seconds:
+            raise VerificationError(
+                f"Invalid ttl_seconds={packet.ttl_seconds}: must be in (0, {self.max_ttl_seconds}]."
             )
         expected_prev = "0" * 64
         core_digest = packet.core_digest_sha256()
@@ -234,25 +317,31 @@ class AntBus:
 
     def build_policy_context(self, packet: AntPacket[Any], now: float | None = None) -> dict[str, Any]:
         ts_now = time.time() if now is None else now
-        expired = ts_now > (packet.created_at + packet.ttl_seconds)
+        future_dated = packet.created_at > (ts_now + self.max_clock_skew_seconds)
+        invalid_ttl = packet.ttl_seconds <= 0 or packet.ttl_seconds > self.max_ttl_seconds
+        expired = future_dated or invalid_ttl or (ts_now > (packet.created_at + packet.ttl_seconds))
         any_revoked = self.registry.is_revoked(packet.producer_id) or any(
             self.registry.is_revoked(a.signer_id) for a in packet.attestations
         )
+        # Always bind producer family to Root-CA registry when available (never trust self-declared header alone)
+        prod_ident = self.registry.get(packet.producer_id)
+        canonical_prod_family = prod_ident.model_family if prod_ident is not None else packet.producer_family
+
         ver_atts = [a for a in packet.attestations if a.stage == StageName.ORTHOGONALLY_VERIFIED]
         resolved_ver_atts = [a for a in ver_atts if a.eut_state == EutState.RESOLVED]
         any_verifier_dissent = any(a.eut_state != EutState.RESOLVED for a in ver_atts)
         verifier_families = {a.signer_family for a in resolved_ver_atts}
-        same_family_verified = any(a.signer_family == packet.producer_family for a in ver_atts)
-        orthogonal_verifiers = {a.signer_id for a in resolved_ver_atts if a.signer_family != packet.producer_family}
+        same_family_verified = any(a.signer_family == canonical_prod_family for a in ver_atts)
+        orthogonal_verifiers = {a.signer_id for a in resolved_ver_atts if a.signer_family != canonical_prod_family}
         has_evidence = bool(resolved_ver_atts) and all(a.evidence is not None for a in resolved_ver_atts)
 
-        # Source independence check: detect shared source_ids between producer and any verifier, or between verifiers
-        seen_sources: set[str] = set(packet.producer_source_ids)
+        # Normalized source independence check (NFKC + trim + casefold): prevents `doc_7` vs `DOC_7` bypass!
+        seen_sources: set[str] = {_normalize_source_id(s) for s in packet.producer_source_ids if str(s).strip()}
         shared_source_overlap = False
         for a in ver_atts:
             if a.evidence is None:
                 continue
-            v_sources = set(a.evidence.source_ids)
+            v_sources = {_normalize_source_id(s) for s in a.evidence.source_ids if str(s).strip()}
             if seen_sources & v_sources:
                 shared_source_overlap = True
                 break
@@ -268,7 +357,7 @@ class AntBus:
             "shared_source_overlap": shared_source_overlap,
             "has_evidence_certificate": has_evidence,
             "verifier_count": len(orthogonal_verifiers),
-            "distinct_verifier_families": len(verifier_families - {packet.producer_family}),
+            "distinct_verifier_families": len(verifier_families - {canonical_prod_family}),
             "has_encrypted_payload": packet.encrypted_payload is not None,
         }
 
@@ -411,7 +500,7 @@ class AntBus:
     ) -> AntPacket[Admitted]:
         if gate_signer is None:
             raise VerificationError("A registered GATE enclave signer is mandatory for admit().")
-        if packet.packet_id in self._admitted_packet_ids:
+        if self.replay_store.contains(packet.packet_id):
             self.ledger.append("admit_denied_replay", {"packet_id": packet.packet_id})
             raise PolicyDeniedError(f"Replay detected: packet_id {packet.packet_id!r} was already admitted.")
 
@@ -441,6 +530,25 @@ class AntBus:
             encrypted_payload=packet.encrypted_payload,
             attestations=packet.attestations + (gate_att,),
         )
-        self._admitted_packet_ids.add(packet.packet_id)
+        self.replay_store.record(packet.packet_id, time.time() if now is None else now)
         self.ledger.append("packet_admitted", {"packet_id": admitted.packet_id, "ctx": ctx})
         return admitted
+
+    def authorize_action(
+        self,
+        packet: AntPacket[Admitted],
+        action: str = "ACT_IRREVERSIBLE",
+        now: float | None = None,
+    ) -> PolicyDecision:
+        """Consumer-side enforcement verifying full Ed25519 chain + policy before executing downstream actions."""
+        self.verify_attestation_chain(packet)
+        ctx = self.build_policy_context(packet, now=now)
+        dec = self.policy.evaluate(action, ctx)
+        if not dec.allowed:
+            self.ledger.append(
+                "action_denied",
+                {"packet_id": packet.packet_id, "action": action, "reason": dec.reason, "forbids": list(dec.matched_forbids)},
+            )
+            raise PolicyDeniedError(f"{action} denied ({dec.reason}): {dec.matched_forbids}")
+        self.ledger.append("action_authorized", {"packet_id": packet.packet_id, "action": action})
+        return dec

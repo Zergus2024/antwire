@@ -37,6 +37,23 @@ _VALID_ACTIONS = {"READ", "SANITIZE", "VERIFY", "ADMIT", "ACT_IRREVERSIBLE"}
 _STMT_RE = re.compile(r"^(permit|forbid)\s+([A-Z_]+)\s+when\s+(.+);$")
 _CLAUSE_RE = re.compile(r"^([a-z_][a-z0-9_]*)\s*(==|!=|>=|<=|>|<)\s*(.+)$")
 
+# Static typed schema for AntWire Policy DSL: catches typos in forbid/permit rules and
+# operator/type mismatches at parse time (so a typo can NEVER silently disable a forbid rule!).
+POLICY_FIELD_TYPES: dict[str, type] = {
+    "stage": str,
+    "eut_state": str,
+    "expired": bool,
+    "any_signer_revoked": bool,
+    "any_verifier_dissent": bool,
+    "same_family_verified": bool,
+    "shared_source_overlap": bool,
+    "has_evidence_certificate": bool,
+    "verifier_count": int,
+    "distinct_verifier_families": int,
+    "has_encrypted_payload": bool,
+}
+_ORDERED_OPS = {">=", "<=", ">", "<"}
+
 
 def _parse_literal(raw: str) -> Any:
     s = raw.strip()
@@ -153,7 +170,24 @@ class PolicyEngine:
                 cm = _CLAUSE_RE.match(part.strip())
                 if not cm:
                     raise ValueError(f"Invalid clause on line {lineno}: {part!r}")
-                clauses.append(PolicyClause(cm.group(1), cm.group(2), _parse_literal(cm.group(3))))
+                field, op, lit = cm.group(1), cm.group(2), _parse_literal(cm.group(3))
+                if field not in POLICY_FIELD_TYPES:
+                    raise ValueError(f"Unknown policy field on line {lineno}: {field!r}")
+                expected_t = POLICY_FIELD_TYPES[field]
+                if expected_t is bool:
+                    if not isinstance(lit, bool):
+                        raise ValueError(f"Type mismatch on line {lineno}: field {field!r} requires bool, got {type(lit).__name__}")
+                    if op in _ORDERED_OPS:
+                        raise ValueError(f"Operator {op!r} is invalid for bool field {field!r} on line {lineno}")
+                elif expected_t is int:
+                    if isinstance(lit, bool) or not isinstance(lit, (int, float)):
+                        raise ValueError(f"Type mismatch on line {lineno}: field {field!r} requires numeric literal, got {type(lit).__name__}")
+                elif expected_t is str:
+                    if not isinstance(lit, str):
+                        raise ValueError(f"Type mismatch on line {lineno}: field {field!r} requires string literal, got {type(lit).__name__}")
+                    if op in _ORDERED_OPS:
+                        raise ValueError(f"Operator {op!r} is invalid for string field {field!r} on line {lineno}")
+                clauses.append(PolicyClause(field, op, lit))
             rules.append(PolicyRule(effect=effect, action=action, clauses=tuple(clauses), raw_text=line))
         return cls(rules)
 

@@ -222,8 +222,11 @@ def decrypt_payload(blob: EncryptedBlob, recipient_x25519_priv: X25519PrivateKey
         raise ValueError("AES-256-GCM authentication failed (wrong recipient key, tampered ciphertext, or AAD mismatch).") from exc
 
 
+ALLOWED_AUDIT_ROLES = frozenset({"GATE", "AUDITOR"})
+
+
 class SignedHashChainLedger:
-    """Append-only SHA-256 hash-chained audit ledger with optional Ed25519 entry signing."""
+    """Append-only SHA-256 hash-chained audit ledger with mandatory Ed25519 entry signing when verified with a registry."""
 
     def __init__(self, signer: EnclaveKeyPair | None = None) -> None:
         self._signer = signer
@@ -247,7 +250,8 @@ class SignedHashChainLedger:
         self.entries.append(record)
         return record
 
-    def verify_chain(self, registry: AgentKeyRegistry | None = None) -> bool:
+    def verify_chain(self, registry: AgentKeyRegistry | None = None, require_signatures: bool | None = None) -> bool:
+        enforce_sig = (registry is not None) if require_signatures is None else require_signatures
         expected_prev = "0" * 64
         for idx, rec in enumerate(self.entries):
             if rec.get("seq") != idx or rec.get("prev_hash") != expected_prev:
@@ -256,12 +260,15 @@ class SignedHashChainLedger:
             calc_hash = sha256_canonical(body)
             if calc_hash != rec.get("entry_hash"):
                 return False
-            if "signature_ed25519_hex" in rec and registry is not None:
-                if not registry.verify_signature(
-                    rec["signer_id"],
-                    {**body, "entry_hash": calc_hash},
-                    rec["signature_ed25519_hex"],
-                ):
+            if enforce_sig:
+                signer_id = rec.get("signer_id")
+                sig_hex = rec.get("signature_ed25519_hex")
+                if not signer_id or not sig_hex or registry is None:
+                    return False
+                ident = registry.get(signer_id)
+                if ident is None or ident.role not in ALLOWED_AUDIT_ROLES or registry.is_revoked(signer_id):
+                    return False
+                if not registry.verify_signature(signer_id, {**body, "entry_hash": calc_hash}, sig_hex):
                     return False
             expected_prev = calc_hash
         return expected_prev == self.prev_hash

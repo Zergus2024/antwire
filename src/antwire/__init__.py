@@ -1,8 +1,18 @@
 """AntWire v0.1.1 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
 __version__ = "0.1.1"
 
-from .bus import AntBus, AntWireError, PolicyDeniedError, SanitizationError, VerificationError
+from .bus import (
+    AntBus,
+    AntWireError,
+    InMemoryReplayStore,
+    PolicyDeniedError,
+    ReplayStore,
+    SanitizationError,
+    SqliteReplayStore,
+    VerificationError,
+)
 from .crypto import (
+    ALLOWED_AUDIT_ROLES,
     AgentKeyRegistry,
     EnclaveKeyPair,
     RootAuthority,
@@ -10,7 +20,7 @@ from .crypto import (
     decrypt_payload,
     encrypt_payload,
 )
-from .dsl import DEFAULT_POLICY_DSL, PolicyDecision, PolicyEngine, PolicyRule
+from .dsl import DEFAULT_POLICY_DSL, POLICY_FIELD_TYPES, PolicyDecision, PolicyEngine, PolicyRule
 from .feedback_catch import (
     FeedbackCatchGuard,
     FeedbackDecision,
@@ -22,7 +32,7 @@ from .toon_adapter import (
     parse_toon_table_strict,
     render_toon_table,
 )
-from .trace import InterModelTracer, TraceSpan
+from .trace import InterModelTracer, TraceSpan, verify_jsonl_trace
 from .types import (
     PROTOCOL_VERSION,
     Admitted,
@@ -59,10 +69,12 @@ __all__ = [
     "RootAuthority",
     "EnclaveKeyPair",
     "AgentKeyRegistry",
+    "ALLOWED_AUDIT_ROLES",
     "encrypt_payload",
     "decrypt_payload",
     "SignedHashChainLedger",
     "DEFAULT_POLICY_DSL",
+    "POLICY_FIELD_TYPES",
     "PolicyRule",
     "PolicyDecision",
     "PolicyEngine",
@@ -75,7 +87,11 @@ __all__ = [
     "parse_toon_table_strict",
     "TraceSpan",
     "InterModelTracer",
+    "verify_jsonl_trace",
     "AntBus",
+    "ReplayStore",
+    "InMemoryReplayStore",
+    "SqliteReplayStore",
     "AntWireError",
     "SanitizationError",
     "VerificationError",

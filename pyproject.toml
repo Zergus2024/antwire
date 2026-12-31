@@ -41,6 +41,9 @@ dependencies = [
     "cryptography>=41.0.0",
 ]
 
+[project.scripts]
+antwire = "antwire.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/Zergus2024/antwire"
 Repository = "https://github.com/Zergus2024/antwire"

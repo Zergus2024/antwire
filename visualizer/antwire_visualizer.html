@@ -143,10 +143,10 @@
   <aside>
     <div class="aside-hdr">
       <h2>EU AI Act Trace Inspector</h2>
-      <span id="chainBadge" class="chain-ok">CHAIN: VERIFIED</span>
+      <span id="chainBadge" class="chain-ok">SYNTHETIC DEMO</span>
     </div>
     <div class="inspector" id="inspector">
-      <div style="color:var(--muted)">Click any span below or watch packets flow across the AntWire colony fabric. Drag &amp; drop any <code>antwire_eu_trace_*.jsonl</code> file to inspect your own live run.</div>
+      <div style="color:var(--muted)">Built-in replay is a synthetic illustrative sample. Drag &amp; drop any real <code>antwire_*.jsonl</code> file to inspect it, and run <code>antwire verify &lt;file&gt; --pubkey &lt;hex&gt;</code> for full Ed25519 signature verification.</div>
     </div>
     <div class="log-list" id="logList"></div>
   </aside>
@@ -227,7 +227,8 @@ function classifySpan(sp) {
 function selectSpan(sp, el) {
   document.querySelectorAll(".log-item.active").forEach(x => x.classList.remove("active"));
   if (el) el.classList.add("active");
-  inspector.innerHTML = [
+  inspector.textContent = "";
+  const pairs = [
     ["Trace ID", sp.trace_id || "—"],
     ["Span ID", sp.span_id || "—"],
     ["Packet ID", sp.packet_id || "—"],
@@ -236,10 +237,23 @@ function selectSpan(sp, el) {
     ["EUT State", sp.eut_state || "—"],
     ["Decision", sp.decision || "—"],
     ["E2E Encrypted", sp.encrypted_confidential_payload ? "YES (X25519 + AES-256-GCM)" : "NO (metadata only)"],
-    ["Attestations", (sp.attestation_signers || []).join(" → ")],
+    ["Attestations", Array.isArray(sp.attestation_signers) ? sp.attestation_signers.join(" → ") : "—"],
     ["Core Digest", sp.core_digest_sha256 || "—"],
     ["Policy Reason", sp.policy_reason || "—"],
-  ].map(([k,v]) => `<div class="kv"><div class="k">${k}</div><div class="v">${String(v).replace(/</g,"&lt;")}</div></div>`).join("");
+  ];
+  for (const [k, v] of pairs) {
+    const row = document.createElement("div");
+    row.className = "kv";
+    const dk = document.createElement("div");
+    dk.className = "k";
+    dk.textContent = k;
+    const dv = document.createElement("div");
+    dv.className = "v";
+    dv.textContent = String(v);
+    row.appendChild(dk);
+    row.appendChild(dv);
+    inspector.appendChild(row);
+  }
 }
 
 function updateKPIs() {
@@ -263,13 +277,21 @@ function spawnNext() {
 
   const item = document.createElement("div");
   item.className = "log-item";
-  item.innerHTML = `
-    <div class="log-top">
-      <strong>${sp.packet_id || sp.span_id}</strong>
-      <span class="pill ${info.cls}">${info.cls === "ALLOW" ? "ALLOW · E2E" : info.cls}</span>
-    </div>
-    <div style="color:var(--muted);font-size:11px">${sp.eut_state} · ${(sp.policy_reason || "").slice(0, 62)}</div>
-  `;
+  const top = document.createElement("div");
+  top.className = "log-top";
+  const strong = document.createElement("strong");
+  strong.textContent = String(sp.packet_id || sp.span_id || "—");
+  const pill = document.createElement("span");
+  pill.className = `pill ${info.cls}`;
+  pill.textContent = info.cls === "ALLOW" ? "ALLOW · E2E" : info.cls;
+  top.appendChild(strong);
+  top.appendChild(pill);
+  const sub = document.createElement("div");
+  sub.style.color = "var(--muted)";
+  sub.style.fontSize = "11px";
+  sub.textContent = `${sp.eut_state || "—"} · ${String(sp.policy_reason || "").slice(0, 62)}`;
+  item.appendChild(top);
+  item.appendChild(sub);
   item.onclick = () => selectSpan(sp, item);
   logList.prepend(item);
   selectSpan(sp, item);
@@ -398,7 +420,7 @@ function loadJsonlText(text) {
     }
   }
   const badge = document.getElementById("chainBadge");
-  badge.textContent = chainOk ? `CHAIN: LINKED (${parsed.length} spans)` : "CHAIN: BROKEN LINK!";
+  badge.textContent = chainOk ? `HASH LINKS OK (${parsed.length}; use CLI for Ed25519)` : "CHAIN: BROKEN LINK!";
   badge.className = chainOk ? "chain-ok" : "chain-bad";
 
   spans = parsed;

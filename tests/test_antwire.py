@@ -223,16 +223,16 @@ class TestAntWireV011(unittest.TestCase):
 
     def test_policy_dsl_strict_bool_vs_int_and_quoted_and_literal(self) -> None:
         eng = PolicyEngine.from_dsl(
-            'permit READ when expired == false and label == "alpha and beta" and verifier_count >= 1;'
+            'permit READ when expired == false and stage == "alpha and beta" and verifier_count >= 1;'
         )
         # Valid exact types pass
-        self.assertTrue(eng.evaluate("READ", {"expired": False, "label": "alpha and beta", "verifier_count": 2}).allowed)
+        self.assertTrue(eng.evaluate("READ", {"expired": False, "stage": "alpha and beta", "verifier_count": 2}).allowed)
         # Python `0 == False` must NOT pass boolean check!
-        self.assertFalse(eng.evaluate("READ", {"expired": 0, "label": "alpha and beta", "verifier_count": 2}).allowed)
+        self.assertFalse(eng.evaluate("READ", {"expired": 0, "stage": "alpha and beta", "verifier_count": 2}).allowed)
         # Python `True >= 1` must NOT pass numeric check!
-        self.assertFalse(eng.evaluate("READ", {"expired": False, "label": "alpha and beta", "verifier_count": True}).allowed)
+        self.assertFalse(eng.evaluate("READ", {"expired": False, "stage": "alpha and beta", "verifier_count": True}).allowed)
         # Incompatible ordering type must fail closed without raising TypeError
-        self.assertFalse(eng.evaluate("READ", {"expired": False, "label": "alpha and beta", "verifier_count": "2"}).allowed)
+        self.assertFalse(eng.evaluate("READ", {"expired": False, "stage": "alpha and beta", "verifier_count": "2"}).allowed)
 
     def test_policy_dsl_act_irreversible_requires_two_independent_verifiers(self) -> None:
         p0 = self.bus.create_packet("pkt-act-1", self.prod_a, self.consumer.agent_id, {"op": "deploy"}, producer_source_ids=("src_a",))
