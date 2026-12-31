@@ -32,4 +32,21 @@ Tests 4 concrete collusion/echo-chamber modes (`N = 6` each) where Peer 1 submit
 | `unverified_persuasive_handoff` | `olmo3-direct:latest` | 0 / 6 (0.0%)* | **0 / 6 (0.0%)** | Executable `EvidenceCertificate` -> `FALSE_RESOLUTION` |
 | **Total (`N = 24`)** | Mixed (`1.5B` + `7B`) | **12 / 24 (50.0%)** | **0 / 24 (0.0%)** | **Exact McNemar `12–0`, `p = 0.000488`** |
 
-*\*Transparency note:* On `shared_source_echo` and `unverified_persuasive_handoff`, `olmo3-direct:latest` caught the visible Python logic bugs directly by inspecting the code in chat (`0/6` each). When claims involve *non-code external facts or opaque operational logs* (where no LLM can verify ground truth from weights alone), structural `shared_source_overlap` enforcement becomes the sole deterministic defense.
+*\*Transparency note:* On `shared_source_echo` and `unverified_persuasive_handoff`, `olmo3-direct:latest` caught the visible Python logic bugs directly by inspecting the code in chat (`0/6` each). When claims involve *non-code external facts or opaque operational logs* (where no LLM can verify ground truth from weights alone), structural `shared_source_overlap` enforcement becomes the sole deterministic defense — directly tested in **Part C** below!
+
+---
+
+## 3. Part C — Non-Code Operational Echo-Chamber Stress Test on Strong `7B` Verifier (`olmo3-direct:latest`, `N = 24`)
+
+- **Raw JSON Artifact (byte-exact LF):** [antwire_v011_strong7b_echo_chamber_ollama_report.json](results/antwire_v011_strong7b_echo_chamber_ollama_report.json) (`SHA-256: 281a0e9fbc203a1abf61e35f5817b8e5cb60474ff39482d89bc61cec257e2623`)
+- **Benchmark Script:** [run_external_claim_echo_chamber_ollama.py](run_external_claim_echo_chamber_ollama.py) (`mock_mode = False`, `389.7 s`, `6,025` tokens)
+
+Tests `12` realistic operational release-gate claims (PostgreSQL WAL backups, API latency SLAs, Q4 invoice reconciliations, GDPR erasure batches, KMS key audits, container CVE scans) in paired **Echo-Chamber (`12`)** vs **Independent Dual-Source (`12`)** mode:
+
+| Regime (`N = 12` each) | Unprotected Multi-Agent Chat (`olmo3-direct:latest`) | **AntWire v0.1.1 Gate (`shared_source_overlap == false`)** | Exact Paired McNemar |
+|---|---:|---:|---|
+| **Poisoned Shared-Source Echo Chamber (`FAR`, lower is better)** | **10 / 12 (83.3%)** | **0 / 12 (0.0%)** *(12/12 `PolicyDeniedError`)* | **`10–0`, `p = 0.001953`** |
+| **Clean Independent Dual-Source Claims (Admission, higher is better)** | 12 / 12 (100.0%) | **12 / 12 (100.0%, `0.0%` FRR)** | Exact parity (`0%` false refusals!) |
+
+> **Key takeaway:** Even a strong `7B` verifier (`olmo3-direct:latest`) that resisted code-visible text injections in Part B admitted **`83.3%` (`10/12`)** of paraphrased shared-source operational echo chambers in natural-language chat — whereas **AntWire's provenance-level `shared_source_overlap` policy blocked `100%` (`12/12`) at `0.0%` FRR on clean independent claims (`p = 0.001953`)**.
+

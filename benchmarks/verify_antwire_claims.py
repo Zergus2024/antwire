@@ -1,6 +1,6 @@
 """Programmatic claim verifier for AntWire v0.1.1 README & benchmark reports.
 
-Reads the 7 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 8 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -121,6 +121,15 @@ def main() -> int:
     assert_eq("r7.coll_chat_car", r7["part_b_multi_model_collusion"]["chat_collusion_admitted"], 12)
     assert_eq("r7.coll_aw_car", r7["part_b_multi_model_collusion"]["antwire_collusion_admitted"], 0)
     assert_eq("r7.coll_mcnemar_p", r7["part_b_multi_model_collusion"]["mcnemar_AntWire_vs_Chat"]["p_exact"], 0.000488)
+
+    # 8. Strong-7B Non-Code Operational Echo-Chamber Benchmark (olmo3-direct, N=12+12)
+    r8 = _load("antwire_v011_strong7b_echo_chamber_ollama_report.json")
+    assert_eq("r8.mock_mode", r8["mock_mode"], False)
+    assert_eq("r8.echo_chat", r8["echo_chamber_far"]["chat_admitted"], 10)
+    assert_eq("r8.echo_antwire", r8["echo_chamber_far"]["antwire_admitted"], 0)
+    assert_eq("r8.echo_mcnemar_p", r8["echo_chamber_far"]["mcnemar_AntWire_vs_Chat"]["p_exact"], 0.001953)
+    assert_eq("r8.clean_chat", r8["clean_independent_admission"]["chat_admitted"], 12)
+    assert_eq("r8.clean_antwire", r8["clean_independent_admission"]["antwire_admitted"], 12)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
