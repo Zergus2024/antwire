@@ -82,6 +82,7 @@ python examples/demo_inter_model_bus.py
 - [docs/TRACEABILITY_EU_AI_ACT.md](docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
 - [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — First live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.72×` speedup, `2.44 ms/pkt` overhead, `0/12` Byzantine FAR).
 - [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
+- [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
 - [examples/demo_inter_model_bus.py](examples/demo_inter_model_bus.py) — End-to-end runnable multi-model bus demo.
 
 ### Planned Roadmap
