@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import threading
 import time
 import unicodedata
 from pathlib import Path
@@ -39,54 +40,133 @@ MAX_TTL_SECONDS = 86400.0
 
 
 def _normalize_source_id(src: str) -> str:
-    """Canonicalizes provenance source identifiers (NFKC + trim + casefold) to prevent case/Unicode renaming bypasses."""
-    return unicodedata.normalize("NFKC", str(src)).strip().casefold()
+    """Canonicalizes provenance source identifiers (NFKC + strip diacritics + homoglyph skeleton + casefold).
+
+    Prevents case renaming (`doc_7` vs `DOC_7`), combining marks, and Cyrillic/Greek homoglyph spoofing (`d\\u043ec_7`).
+    """
+    raw = str(src)
+    for ch in raw:
+        cat = unicodedata.category(ch)
+        if cat == "Cf" or (cat == "Cc" and ch not in ("\n", "\r", "\t")) or ch in _DISALLOWED_BLANK_FILLERS:
+            raise VerificationError(f"Disallowed invisible/control character in source_id: U+{ord(ch):04X}")
+    stripped = "".join(
+        c for c in unicodedata.normalize("NFKD", raw) if unicodedata.category(c) not in ("Mn", "Mc")
+    )
+    return unicodedata.normalize("NFKC", stripped).translate(_CONFUSABLE_MAP).strip().casefold()
 
 
 class ReplayStore(Protocol):
-    """Pluggable replay-protection backend (in-memory or persistent SQLite across restarts)."""
+    """Pluggable atomic replay & dissent-tracking backend (in-memory or persistent SQLite across restarts)."""
 
     def contains(self, packet_id: str) -> bool: ...
+    def try_claim(self, packet_id: str, admitted_at: float) -> bool: ...
     def record(self, packet_id: str, admitted_at: float) -> None: ...
+    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None: ...
+    def has_dissent(self, packet_id: str) -> bool: ...
 
 
 class InMemoryReplayStore:
-    """Default ephemeral in-memory replay guard (for single-process tests/demos)."""
+    """Thread-safe ephemeral in-memory replay & dissent store (for single-process tests/demos)."""
 
     def __init__(self) -> None:
+        self._lock = threading.Lock()
         self._seen: set[str] = set()
+        self._dissents: set[str] = set()
 
     def contains(self, packet_id: str) -> bool:
-        return packet_id in self._seen
+        with self._lock:
+            return packet_id in self._seen
+
+    def try_claim(self, packet_id: str, admitted_at: float) -> bool:
+        with self._lock:
+            if packet_id in self._seen:
+                return False
+            self._seen.add(packet_id)
+            return True
 
     def record(self, packet_id: str, admitted_at: float) -> None:
-        self._seen.add(packet_id)
+        with self._lock:
+            self._seen.add(packet_id)
+
+    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None:
+        with self._lock:
+            self._dissents.add(packet_id)
+
+    def has_dissent(self, packet_id: str) -> bool:
+        with self._lock:
+            return packet_id in self._dissents
 
 
 class SqliteReplayStore:
-    """Zero-dependency persistent SQLite replay store surviving AntBus process restarts."""
+    """Zero-dependency atomic SQLite replay & dissent store surviving restarts and concurrent multi-Gate races."""
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = str(db_path)
-        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
-        self._conn.execute(
-            "CREATE TABLE IF NOT EXISTS admitted_packets (packet_id TEXT PRIMARY KEY, admitted_at REAL NOT NULL)"
-        )
-        self._conn.commit()
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0, isolation_level=None, check_same_thread=False)
+        self._conn.execute("PRAGMA busy_timeout=10000")
+        for _ in range(10):
+            try:
+                self._conn.execute("PRAGMA journal_mode=WAL")
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS admitted_packets (packet_id TEXT PRIMARY KEY, admitted_at REAL NOT NULL)"
+                )
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS packet_dissents ("
+                    "packet_id TEXT NOT NULL, verifier_id TEXT NOT NULL, eut_state TEXT NOT NULL, ts REAL NOT NULL, "
+                    "PRIMARY KEY (packet_id, verifier_id, eut_state))"
+                )
+                break
+            except sqlite3.OperationalError:
+                time.sleep(0.05)
+        else:
+            raise sqlite3.OperationalError(f"Could not initialize SqliteReplayStore at {self.db_path}")
 
     def contains(self, packet_id: str) -> bool:
-        cur = self._conn.execute("SELECT 1 FROM admitted_packets WHERE packet_id = ?", (packet_id,))
-        return cur.fetchone() is not None
+        with self._lock:
+            cur = self._conn.execute("SELECT 1 FROM admitted_packets WHERE packet_id = ?", (packet_id,))
+            return cur.fetchone() is not None
+
+    def try_claim(self, packet_id: str, admitted_at: float) -> bool:
+        """Atomically claims `packet_id` across concurrent threads/processes; returns True iff this caller won."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "INSERT OR IGNORE INTO admitted_packets (packet_id, admitted_at) VALUES (?, ?)",
+                    (packet_id, float(admitted_at)),
+                )
+                won = cur.rowcount == 1
+                self._conn.execute("COMMIT")
+                return won
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
     def record(self, packet_id: str, admitted_at: float) -> None:
-        self._conn.execute(
-            "INSERT OR IGNORE INTO admitted_packets (packet_id, admitted_at) VALUES (?, ?)",
-            (packet_id, float(admitted_at)),
-        )
-        self._conn.commit()
+        self.try_claim(packet_id, admitted_at)
+
+    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None:
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO packet_dissents (packet_id, verifier_id, eut_state, ts) VALUES (?, ?, ?, ?)",
+                    (packet_id, verifier_id, eut_state, float(ts)),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    def has_dissent(self, packet_id: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("SELECT 1 FROM packet_dissents WHERE packet_id = ? LIMIT 1", (packet_id,))
+            return cur.fetchone() is not None
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
 # Common Cyrillic & Greek confusable homoglyphs mapped to ASCII Latin for injection-pattern scanning only
 # (original clean multilingual text is NEVER mutated, and legitimate RU/RO/EN text passes untouched).
@@ -329,7 +409,9 @@ class AntBus:
 
         ver_atts = [a for a in packet.attestations if a.stage == StageName.ORTHOGONALLY_VERIFIED]
         resolved_ver_atts = [a for a in ver_atts if a.eut_state == EutState.RESOLVED]
-        any_verifier_dissent = any(a.eut_state != EutState.RESOLVED for a in ver_atts)
+        any_verifier_dissent = any(a.eut_state != EutState.RESOLVED for a in ver_atts) or self.replay_store.has_dissent(
+            packet.packet_id
+        )
         verifier_families = {a.signer_family for a in resolved_ver_atts}
         same_family_verified = any(a.signer_family == canonical_prod_family for a in ver_atts)
         orthogonal_verifiers = {a.signer_id for a in resolved_ver_atts if a.signer_family != canonical_prod_family}
@@ -480,6 +562,14 @@ class AntBus:
             encrypted_payload=packet.encrypted_payload,
             attestations=packet.attestations + (att,),
         )
+        if eut_state != EutState.RESOLVED:
+            # Persist negative/uncertain verdict per packet_id so earlier pre-rejection copies cannot be shopped around!
+            self.replay_store.record_dissent(
+                out.packet_id,
+                verifier.agent_id,
+                eut_state.value,
+                time.time() if now is None else now,
+            )
         self.ledger.append(
             "packet_verified",
             {
@@ -515,6 +605,13 @@ class AntBus:
             )
             raise PolicyDeniedError(f"ADMIT denied ({dec.reason}): {dec.matched_forbids}")
 
+        ts_admit = time.time() if now is None else now
+        if not self.replay_store.try_claim(packet.packet_id, ts_admit):
+            self.ledger.append("admit_denied_replay_race", {"packet_id": packet.packet_id})
+            raise PolicyDeniedError(
+                f"Replay/concurrent admission detected: packet_id {packet.packet_id!r} was already claimed."
+            )
+
         gate_att = self._sign_attestation(packet, gate_signer, StageName.ADMITTED, packet.eut_state, note="admitted", now=now)
         admitted = AntPacket[Admitted](
             packet_id=packet.packet_id,
@@ -530,7 +627,6 @@ class AntBus:
             encrypted_payload=packet.encrypted_payload,
             attestations=packet.attestations + (gate_att,),
         )
-        self.replay_store.record(packet.packet_id, time.time() if now is None else now)
         self.ledger.append("packet_admitted", {"packet_id": admitted.packet_id, "ctx": ctx})
         return admitted
 

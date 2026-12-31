@@ -174,6 +174,7 @@ def verify_jsonl_trace(
     pubkey_hex: str | None = None,
     registry: AgentKeyRegistry | None = None,
     require_signatures: bool = True,
+    expected_head_sha256: str | None = None,
 ) -> tuple[bool, str, int]:
     """Standalone offline verifier for exported AntWire JSONL traces (`antwire verify trace.jsonl`).
 
@@ -228,4 +229,10 @@ def verify_jsonl_trace(
             else:
                 return False, "Signature verification required: supply pubkey_hex or registry.", idx
         expected_prev = calc
+    if expected_head_sha256 is not None and expected_prev != expected_head_sha256.strip().lower():
+        return (
+            False,
+            f"Head hash mismatch (possible tail truncation): expected {expected_head_sha256.strip()[:16]}..., got {expected_prev[:16]}...",
+            len(raw_lines),
+        )
     return True, f"VERIFIED ({len(raw_lines)} spans, head={expected_prev[:16]}...)", len(raw_lines)

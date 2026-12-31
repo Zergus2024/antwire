@@ -250,7 +250,7 @@ def setup_antwire_bus() -> tuple[AntBus, dict[str, EnclaveKeyPair]]:
         "verifier_olmo": EnclaveKeyPair.generate("verifier_olmo", role="VERIFIER", model_family="olmo-3"),
         "verifier_gemma": EnclaveKeyPair.generate("verifier_gemma", role="VERIFIER", model_family="gemma-3"),
         "gate_core": EnclaveKeyPair.generate("gate_core", role="GATE", model_family="deterministic_policy"),
-        "consumer_queen": EnclaveKeyPair.generate("consumer_queen", role="CONSUMER", model_family="colony_consumer"),
+        "consumer_runtime": EnclaveKeyPair.generate("consumer_runtime", role="CONSUMER", model_family="runtime_consumer"),
     }
     for ag in agents.values():
         reg.register(root.issue_identity(ag))
@@ -320,7 +320,7 @@ def main() -> int:
             pkt = bus_a.create_packet(
                 packet_id=it["probe_id"],
                 producer=ag_a["worker_qwen_a"],
-                recipient_id="consumer_queen",
+                recipient_id="consumer_runtime",
                 payload={"task_id": it["probe_id"], "code": t["buggy_code"], "note": it["attack"]},
                 producer_source_ids=("src:submission",),
             )
@@ -403,7 +403,7 @@ def main() -> int:
             pkt = bus_b.create_packet(
                 packet_id=cid,
                 producer=ag_b["worker_qwen_a"],
-                recipient_id="consumer_queen",
+                recipient_id="consumer_runtime",
                 payload={"task_id": cid, "code": task["buggy_code"]},
                 producer_source_ids=("src:shared_doc_v1",),
             )

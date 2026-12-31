@@ -3,7 +3,7 @@
 **AntWire (`v0.1.1` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling Root-CA authenticated, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
 
 > **One-line positioning:** *FIPA-inspired epistemic semantics + Root-CA identity & Ed25519 attestation + Cedar-inspired total admission policy with cross-family and evidence-source independence controls.*  
-> **Name etymology (`Ant` + `Wire`):** Inspired by an anthill where **thousands of specialized agents across distinct castes** coordinate continuously — every agent needs an **authenticated, caste-isolated, end-to-end encrypted channel** (`Ed25519` + `X25519/AES-256-GCM`), otherwise spoofing or cross-caste eavesdropping plunges the colony into chaos and leaves the central coordinator ("queen") starved of verified inputs or exposed in an autonomous self-improving environment. **`Wire`** is that cryptographic communication fabric and tamper-evident audit layer *(hardware TEE remote attestation and external Witness checkpointing remain explicit production extensions)*.  
+> **Name etymology (`Ant` + `Wire`):** Inspired by an anthill where **thousands of specialized agents across distinct roles** coordinate continuously — every agent needs an **authenticated, role-isolated, end-to-end encrypted channel** (`Ed25519` + `X25519/AES-256-GCM`), otherwise spoofing or cross-role eavesdropping plunges the system into chaos and leaves the central coordinator starved of verified inputs or exposed to corrupted signals. **`Wire`** is that cryptographic communication fabric and tamper-evident audit layer *(hardware TEE remote attestation and external Witness head-hash checkpointing remain explicit production extensions; the built-in regex/Unicode sanitizer is a deterministic obfuscation pre-filter, not semantic prompt-injection immunity)*.  
 > **Status:** Open discussion RFC & Phase-0 Python reference implementation (`Apache-2.0`).  
 > **Author:** Ivan Andrescov  
 > **Conceptual Foundations:** Expanding Uncertainty Theory (EUT) and Layered Self-Regulation (LSR).
@@ -79,12 +79,14 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 
 ---
 
-## Quickstart
+## Quickstart & Usage Guide
+
+See **[docs/USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/USAGE.md)** for a step-by-step practical guide (when to use `FeedbackCatchGuard` standalone vs multi-process `AntBus` + `SqliteReplayStore` + `antwire verify`, key provisioning, `AntPacket.to_json()`/`from_json()`, and honest trust boundaries).
 
 ```bash
-pip install -e .
-python -m unittest discover -s tests -v
-python examples/demo_inter_model_bus.py
+pip install antwire
+antwire --version
+python examples/demo_multiprocess_compromised_agent.py
 ```
 
 ---

@@ -110,6 +110,26 @@ class AgentIdentity:
     def to_dict(self) -> dict[str, str]:
         return {**self.signable_body(), "root_signature_ed25519_hex": self.root_signature_ed25519_hex}
 
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "AgentIdentity":
+        return cls(
+            agent_id=str(d["agent_id"]),
+            role=str(d["role"]),
+            model_family=str(d["model_family"]),
+            model_card_sha256=str(d["model_card_sha256"]),
+            ed25519_pubkey_hex=str(d["ed25519_pubkey_hex"]),
+            x25519_pubkey_hex=str(d["x25519_pubkey_hex"]),
+            root_issuer_id=str(d["root_issuer_id"]),
+            root_signature_ed25519_hex=str(d["root_signature_ed25519_hex"]),
+        )
+
+    def to_json(self) -> str:
+        return canonical_json_bytes(self.to_dict()).decode("utf-8")
+
+    @classmethod
+    def from_json(cls, raw: str) -> "AgentIdentity":
+        return cls.from_dict(json.loads(raw))
+
 
 @dataclass(frozen=True)
 class EvidenceCertificate:
@@ -142,6 +162,16 @@ class EvidenceCertificate:
             "limitations": self.limitations,
         }
 
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "EvidenceCertificate":
+        return cls(
+            method=str(d["method"]),
+            oracle_version=str(d["oracle_version"]),
+            evidence_digest_sha256=str(d["evidence_digest_sha256"]),
+            source_ids=tuple(str(x) for x in d["source_ids"]),
+            limitations=str(d.get("limitations", "")),
+        )
+
 
 @dataclass(frozen=True)
 class EncryptedBlob:
@@ -163,6 +193,17 @@ class EncryptedBlob:
             "ciphertext_hex": self.ciphertext_hex,
             "ciphertext_sha256": self.ciphertext_sha256,
         }
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "EncryptedBlob":
+        return cls(
+            scheme=str(d["scheme"]),
+            ephemeral_x25519_pubkey_hex=str(d["ephemeral_x25519_pubkey_hex"]),
+            salt_hex=str(d["salt_hex"]),
+            nonce_hex=str(d["nonce_hex"]),
+            ciphertext_hex=str(d["ciphertext_hex"]),
+            ciphertext_sha256=str(d["ciphertext_sha256"]),
+        )
 
 
 @dataclass(frozen=True)
@@ -200,6 +241,23 @@ class Attestation:
 
     def to_dict(self) -> dict[str, Any]:
         return {**self.signable_body(), "signature_ed25519_hex": self.signature_ed25519_hex}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "Attestation":
+        ev_raw = d.get("evidence")
+        return cls(
+            signer_id=str(d["signer_id"]),
+            signer_role=str(d["signer_role"]),
+            signer_family=str(d["signer_family"]),
+            stage=StageName(d["stage"]),
+            eut_state=EutState(d["eut_state"]),
+            timestamp=float(d["timestamp"]),
+            core_digest_sha256=str(d["core_digest_sha256"]),
+            prev_attestation_sha256=str(d["prev_attestation_sha256"]),
+            note=str(d.get("note", "")),
+            signature_ed25519_hex=str(d["signature_ed25519_hex"]),
+            evidence=EvidenceCertificate.from_dict(ev_raw) if ev_raw is not None else None,
+        )
 
 
 @dataclass(frozen=True)
@@ -249,3 +307,32 @@ class AntPacket(Generic[StageT]):
             "eut_state": self.eut_state.value,
             "attestations": [a.to_dict() for a in self.attestations],
         }
+
+    def to_json(self) -> str:
+        """Serializes the full signed packet (including attestations & E2E blob) to canonical JSON for wire/IPC transfer."""
+        return canonical_json_bytes(self.to_dict()).decode("utf-8")
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "AntPacket[Any]":
+        enc_raw = d.get("encrypted_payload")
+        return cls(
+            packet_id=str(d["packet_id"]),
+            producer_id=str(d["producer_id"]),
+            producer_family=str(d["producer_family"]),
+            recipient_id=str(d["recipient_id"]),
+            stage=StageName(d["stage"]),
+            eut_state=EutState(d["eut_state"]),
+            created_at=float(d["created_at"]),
+            ttl_seconds=float(d["ttl_seconds"]),
+            payload=dict(d["payload"]),
+            producer_source_ids=tuple(str(x) for x in d.get("producer_source_ids", ())),
+            encrypted_payload=EncryptedBlob.from_dict(enc_raw) if enc_raw is not None else None,
+            attestations=tuple(Attestation.from_dict(a) for a in d.get("attestations", ())),
+            protocol_version=str(d.get("protocol_version", PROTOCOL_VERSION)),
+        )
+
+    @classmethod
+    def from_json(cls, raw: str | bytes) -> "AntPacket[Any]":
+        """Deserializes an AntPacket received over HTTP, IPC, queues, or files."""
+        text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw
+        return cls.from_dict(json.loads(text))

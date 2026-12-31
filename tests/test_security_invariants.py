@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import random
 import tempfile
+import threading
 import time
 import unittest
 from dataclasses import replace
@@ -237,6 +238,106 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
             else:
                 with self.assertRaises(PolicyDeniedError):
                     bus.admit(cur, self.gate, now=now_t)
+
+    def test_v2_n1_n2_rejection_shopping_and_retry_until_yes_blocked(self) -> None:
+        bus = AntBus(self.reg)
+        s1 = bus.sanitize(bus.create_packet("v2_n1", self.prod, "cons", {"x": 1}), self.san)
+        bus.verify(s1, self.vb, EutState.FALSE_RESOLUTION, self._cert("s1"))
+        # Trying to bypass by verifying earlier pre-rejection copy `s1` with another verifier MUST fail!
+        v_around = bus.verify(s1, self.vc, EutState.RESOLVED, self._cert("s2"))
+        with self.assertRaises(PolicyDeniedError):
+            bus.admit(v_around, self.gate)
+
+        # Asking the same verifier again after HOLD until it says RESOLVED MUST fail!
+        s2 = bus.sanitize(bus.create_packet("v2_n2", self.prod, "cons", {"x": 2}), self.san)
+        bus.verify(s2, self.vb, EutState.HOLD, self._cert("s3"))
+        v_retry = bus.verify(s2, self.vb, EutState.RESOLVED, self._cert("s4"))
+        with self.assertRaises(PolicyDeniedError):
+            bus.admit(v_retry, self.gate)
+
+    def test_v2_n3_homoglyph_source_id_spoofing_blocked(self) -> None:
+        bus = AntBus(self.reg)
+        s = bus.sanitize(bus.create_packet("v2_n3", self.prod, "cons", {"x": 1}, producer_source_ids=("doc_7",)), self.san)
+        v = bus.verify(s, self.vb, EutState.RESOLVED, self._cert("d\u043ec_7"))  # Cyrillic 'о'
+        with self.assertRaises(PolicyDeniedError):
+            bus.admit(v, self.gate)
+
+    def test_v2_n5_concurrent_sqlite_dual_gate_race_allows_exactly_one(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "race.db"
+            b0 = AntBus(self.reg)
+            p = b0.verify(b0.sanitize(b0.create_packet("v2_n5", self.prod, "cons", {"x": 1}), self.san), self.vb, EutState.RESOLVED, self._cert())
+            bar = threading.Barrier(2, timeout=5.0)
+            outcomes: list[str] = []
+            lock = threading.Lock()
+
+            def _worker() -> None:
+                st = SqliteReplayStore(db)
+                b = AntBus(self.reg, replay_store=st)
+                orig_eval = b.policy.evaluate
+
+                class _BarrierPolicy:
+                    def evaluate(self, action: str, ctx: dict) -> object:
+                        bar.wait()
+                        return orig_eval(action, ctx)
+
+                b.policy = _BarrierPolicy()  # type: ignore[assignment]
+                try:
+                    b.admit(p, self.gate)
+                    res = "ADMITTED"
+                except PolicyDeniedError:
+                    res = "PolicyDeniedError"
+                finally:
+                    st.close()
+                with lock:
+                    outcomes.append(res)
+
+            ts = [threading.Thread(target=_worker) for _ in range(2)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            self.assertEqual(sorted(outcomes), ["ADMITTED", "PolicyDeniedError"])
+
+    def test_v2_n6_tail_truncation_detected_with_expected_head(self) -> None:
+        bus = AntBus(self.reg)
+        tr = InterModelTracer("v2_n6", self.gate)
+        for i, dec in enumerate(("ALLOW", "ALLOW", "DENY")):
+            tr.record(bus.create_packet(f"t6_{i}", self.prod, "cons", {"i": i}), "ADMIT", dec)
+        head = tr.spans[-1].span_sha256
+        full_jsonl = tr.export_jsonl()
+        truncated = "\n".join(full_jsonl.splitlines()[:2])
+        ok_full, _, _ = verify_jsonl_trace(full_jsonl, registry=self.reg, expected_head_sha256=head)
+        ok_cut, msg_cut, _ = verify_jsonl_trace(truncated, registry=self.reg, expected_head_sha256=head)
+        self.assertTrue(ok_full)
+        self.assertFalse(ok_cut)
+        self.assertIn("truncation", msg_cut.lower())
+
+    def test_wire_json_roundtrip_and_cross_process_key_persistence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            wd = Path(td)
+            self.root.save_key(wd / "root.key.json")
+            root2 = RootAuthority.load_key(wd / "root.key.json")
+            self.assertEqual(root2.public_hex(), self.root.public_hex())
+
+            self.prod.save_key(wd / "prod.key.json")
+            self.vb.save_key(wd / "vb.key.json")
+            self.gate.save_key(wd / "gate.key.json")
+            (wd / "identities.json").write_text(self.reg.export_identities_json(), encoding="utf-8")
+
+            # Remote Gate process loads ONLY public identities.json (ZERO Root CA private key!)
+            remote_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json")
+            prod_loaded = EnclaveKeyPair.load_key(wd / "prod.key.json")
+            vb_loaded = EnclaveKeyPair.load_key(wd / "vb.key.json")
+            gate_loaded = EnclaveKeyPair.load_key(wd / "gate.key.json")
+
+            b1 = AntBus(remote_reg)
+            p1 = b1.create_packet("wire-1", prod_loaded, "cons", {"val": 42}, producer_source_ids=("src:p",))
+            p2 = b1.sanitize(AntPacket.from_json(p1.to_json()), self.san)
+            p3 = b1.verify(AntPacket.from_json(p2.to_json()), vb_loaded, EutState.RESOLVED, self._cert("src:v"))
+            p4 = AntBus(remote_reg).admit(AntPacket.from_json(p3.to_json()), gate_loaded)
+            self.assertEqual(p4.stage, StageName.ADMITTED)
+            self.assertEqual(AntPacket.from_json(p4.to_json()).core_digest_sha256(), p4.core_digest_sha256())
 
 
 if __name__ == "__main__":

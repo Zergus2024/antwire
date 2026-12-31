@@ -26,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Verify SHA-256 chain continuity only (skips Ed25519 signature verification; NOT for adversarial audits).",
     )
+    p_ver.add_argument(
+        "--expected-head",
+        default=None,
+        help="Externally anchored expected final span_sha256 hex digest (detects trailing-span truncation attacks).",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "verify":
@@ -39,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             args.trace_file.read_text(encoding="utf-8"),
             pubkey_hex=args.pubkey,
             require_signatures=not args.hash_only,
+            expected_head_sha256=args.expected_head,
         )
         print(f"[{'OK' if ok else 'FAIL'}] {msg}", file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1

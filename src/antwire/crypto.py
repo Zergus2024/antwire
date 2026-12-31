@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature, InvalidTag
@@ -36,6 +38,29 @@ class RootAuthority:
             encoding=serialization.Encoding.Raw,
             format=serialization.PublicFormat.Raw,
         )
+
+    def public_hex(self) -> str:
+        return self.public_bytes().hex()
+
+    def save_key(self, path: str | Path) -> None:
+        """Saves RootAuthority private key material to a local JSON keyfile (chmod 0600 on POSIX)."""
+        raw = self.ed25519_private_key.private_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PrivateFormat.Raw,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).hex()
+        p = Path(path)
+        p.write_text(json.dumps({"issuer_id": self.issuer_id, "ed25519_priv_hex": raw}, indent=2), encoding="utf-8")
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
+
+    @classmethod
+    def load_key(cls, path: str | Path) -> "RootAuthority":
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        sk = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(d["ed25519_priv_hex"]))
+        return cls(issuer_id=str(d["issuer_id"]), ed25519_private_key=sk)
 
     def issue_identity(self, enclave: "EnclaveKeyPair") -> AgentIdentity:
         draft = AgentIdentity(
@@ -117,15 +142,96 @@ class EnclaveKeyPair:
     def sign_canonical(self, obj: Any) -> str:
         return self.ed25519_private_key.sign(canonical_json_bytes(obj)).hex()
 
+    def save_key(self, path: str | Path) -> None:
+        """Saves this single enclave's private keys to a local JSON keyfile for cross-process isolation."""
+        ed_raw = self.ed25519_private_key.private_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PrivateFormat.Raw,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).hex()
+        x_raw = self.x25519_private_key.private_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PrivateFormat.Raw,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).hex()
+        p = Path(path)
+        p.write_text(
+            json.dumps(
+                {
+                    "agent_id": self.agent_id,
+                    "role": self.role,
+                    "model_family": self.model_family,
+                    "model_card_sha256": self.model_card_sha256,
+                    "ed25519_priv_hex": ed_raw,
+                    "x25519_priv_hex": x_raw,
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
+
+    @classmethod
+    def load_key(cls, path: str | Path) -> "EnclaveKeyPair":
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls(
+            agent_id=str(d["agent_id"]),
+            role=str(d["role"]),
+            model_family=str(d["model_family"]),
+            model_card_sha256=str(d["model_card_sha256"]),
+            ed25519_private_key=Ed25519PrivateKey.from_private_bytes(bytes.fromhex(d["ed25519_priv_hex"])),
+            x25519_private_key=X25519PrivateKey.from_private_bytes(bytes.fromhex(d["x25519_priv_hex"])),
+        )
+
 
 class AgentKeyRegistry:
     """Public-key trust store verifying Root-CA identity attestations and tracking revocations."""
 
-    def __init__(self, root_authority: RootAuthority) -> None:
-        self._root_pubkey = Ed25519PublicKey.from_public_bytes(root_authority.public_bytes())
-        self._root_issuer_id = root_authority.issuer_id
+    def __init__(self, root_authority: RootAuthority | None = None, *, root_issuer_id: str | None = None, root_pubkey_hex: str | None = None) -> None:
+        if root_authority is not None:
+            self._root_pubkey = Ed25519PublicKey.from_public_bytes(root_authority.public_bytes())
+            self._root_issuer_id = root_authority.issuer_id
+        elif root_issuer_id and root_pubkey_hex:
+            self._root_pubkey = Ed25519PublicKey.from_public_bytes(bytes.fromhex(root_pubkey_hex.strip()))
+            self._root_issuer_id = root_issuer_id
+        else:
+            raise ValueError("Provide either root_authority or both root_issuer_id and root_pubkey_hex.")
         self._identities: dict[str, AgentIdentity] = {}
         self._revoked: set[str] = set()
+
+    @classmethod
+    def from_root_pubkey_hex(cls, root_issuer_id: str, root_pubkey_hex: str) -> "AgentKeyRegistry":
+        """Creates a verification-only registry without needing the Root CA private key (for remote processes)."""
+        return cls(root_issuer_id=root_issuer_id, root_pubkey_hex=root_pubkey_hex)
+
+    def export_identities_json(self) -> str:
+        """Exports all Root-CA signed public AgentIdentity records for distribution to other processes/hosts."""
+        return json.dumps(
+            {
+                "root_issuer_id": self._root_issuer_id,
+                "root_pubkey_hex": self._root_pubkey.public_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PublicFormat.Raw,
+                ).hex(),
+                "identities": [ident.to_dict() for ident in self._identities.values()],
+                "revoked": sorted(self._revoked),
+            },
+            indent=2,
+        )
+
+    @classmethod
+    def load_identities_json(cls, raw_or_path: str | Path) -> "AgentKeyRegistry":
+        text = Path(raw_or_path).read_text(encoding="utf-8") if isinstance(raw_or_path, Path) or (isinstance(raw_or_path, str) and not raw_or_path.lstrip().startswith("{")) else raw_or_path
+        d = json.loads(text)
+        reg = cls.from_root_pubkey_hex(d["root_issuer_id"], d["root_pubkey_hex"])
+        for item in d["identities"]:
+            reg.register(AgentIdentity.from_dict(item))
+        for aid in d.get("revoked", ()):
+            reg.revoke(aid)
+        return reg
 
     def _verify_root_cert(self, identity: AgentIdentity) -> bool:
         if identity.root_issuer_id != self._root_issuer_id:
