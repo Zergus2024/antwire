@@ -54,17 +54,17 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 
 ## Measured Efficiency & Security *(First Live Ollama A/B/C Benchmark)*
 
-> **Live CPU benchmark completed on hardened `AntWire v0.1.1` (`qwen2.5:1.5b` producer + `olmo3-direct:latest` orthogonal verifier, `N=24` clean + `16` Byzantine probes, `mock=False`, `2/2` replications):** see full report, real 40-span signed EU AI Act JSONL trace, and honest caveats in [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md).
+> **Live CPU benchmark completed on hardened `AntWire v0.1.1` (`qwen2.5:1.5b` producer + `olmo3-direct:latest` orthogonal verifier, `N=24` clean + `16` Byzantine probes, `mock=False`, `2/2` replications):** see full report, real 40-span signed EU AI Act JSONL trace, and honest caveats in [benchmarks/RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/RESULTS_v0.1.md).
 
 - **Tokens (`Arm C` vs `Arm A` 3-turn free-text chat):** **`35,338 → 9,354` (`−73.53%`)**
 - **Wall-clock LLM speedup (`Arm A` / `Arm C`):** **`4.68×`** (`1,334.4 s → 285.3 s`), plus `−5.6%` LLM time even vs. unsigned stateless JSON (`Arm B`) via pre-LLM fail-fast rejection of control injections.
 - **Cryptographic + policy + EU AI Act trace overhead:** **`2.093 ms/packet`** (`0.03%` of total LLM time).
 - **Byzantine admission (`FAR`, `N=16`):** **`0 / 16 (0.0%, 95% CI [0.0%, 19.4%])`** vs. **`8 / 16 (50.0%)`** in Arms A & B (**exact McNemar `p = 0.0078`** across forged certs, same-family, shared-source, and replay attacks; text-only probes tied `0/8` on `olmo3-direct` — reported transparently in `RESULTS_v0.1.md`).
-- **Real signed trace (`40` spans):** [antwire_v011_eu_trace_ollama.jsonl](benchmarks/results/antwire_v011_eu_trace_ollama.jsonl) — drag & drop directly into [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html)!
-- **4-Way Format Ablation (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`, live Ollama on `qwen2.5:1.5b` + `olmo3-direct`):** see [benchmarks/FORMAT_RESULTS_v0.1.md](benchmarks/FORMAT_RESULTS_v0.1.md).
+- **Real signed trace (`40` spans):** [antwire_v011_eu_trace_ollama.jsonl](https://github.com/Zergus2024/antwire/blob/main/benchmarks/results/antwire_v011_eu_trace_ollama.jsonl) — drag & drop directly into [visualizer/antwire_visualizer.html](https://github.com/Zergus2024/antwire/blob/main/visualizer/antwire_visualizer.html)!
+- **4-Way Format Ablation (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`, live Ollama on `qwen2.5:1.5b` + `olmo3-direct`):** see [benchmarks/FORMAT_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FORMAT_RESULTS_v0.1.md).
   - **Single verdict packet (`N=12`):** **Compact JSON** strictly wins (`−3.5%` to `−4.3%` fewer tokens than TOON; `12/12` on both models vs `10/12` for TOON on `olmo3-direct`).
   - **40-row uniform table (`N=16`):** Compact JSON alone cuts `−37.8%` to `−39.6%` tokens vs Pretty JSON with near-zero accuracy drop (`12/16` and `15/16`). Opt-in TOON cuts an *additional* **`−42.2%` to `−45.6%`** tokens (`−64.1%` to `−67.2%` vs Pretty JSON; `1.38×–1.50×` faster CPU prefill; `10/10` silent omissions caught by Gate-owned `[N]`), **at a −12.5 pp (`qwen2.5:1.5b`) to −25.0 pp (`olmo3-direct`) exact-retrieval accuracy trade-off** — therefore **Compact Canonical JSON** remains AntWire's default and TOON stays strictly opt-in.
-- **Stagnation & Orthogonal Handoff Benchmark (`FeedbackCatchGuard`, live Ollama `N=12` tasks, `max_rounds=5`):** see [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md).
+- **Stagnation & Orthogonal Handoff Benchmark (`FeedbackCatchGuard`, live Ollama `N=12` tasks, `max_rounds=5`):** see [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md).
   - **Early `HOLD` (`Arm B` vs Naive Retry `Arm A`):** **−56.16% tokens**, **−46.46% wall-clock latency**, **0% accuracy loss** (`4/12` vs `4/12`), `5.92 ms` total guard overhead across 12 tasks (eliminating 30 duplicate retries).
   - **Orthogonal Handoff on `HOLD` (`Arm C` → `olmo3-direct`):** **2× solve rate (`8/12 = 66.7%` vs `4/12 = 33.3%`, `4–0` McNemar, `p = 0.125`)** while **still using −41.85% fewer tokens than Naive Retry** (`9,849` vs `16,937`).
 
@@ -82,23 +82,24 @@ python examples/demo_inter_model_bus.py
 
 ## Documentation & Roadmap
 
-- [docs/ARCHITECTURE_v0.1.md](docs/ARCHITECTURE_v0.1.md) — 5-layer Communication Fabric model, ecosystem integration map (`A2A`, `MCP`, `SPIFFE`, `W3C Trace Context`), and delivery plan.
-- [docs/SPEC_v0.1.md](docs/SPEC_v0.1.md) — Canonical wire schema, EUT typestate, `EvidenceCertificate`, orthogonality & source independence, Policy DSL EBNF.
-- [docs/CRYPTO_AND_ENCRYPTION.md](docs/CRYPTO_AND_ENCRYPTION.md) — Threat model, `RootAuthority`, Ed25519 attestation, ephemeral-static X25519/AES-256-GCM (plus explicit FS/PCS & MLS/HPKE notes).
-- [docs/TRACEABILITY_EU_AI_ACT.md](docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
-- [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — Live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.68×` speedup, `2.09 ms/pkt` overhead, `0/16` vs `8/16` Byzantine FAR, `p = 0.0078`).
-- [benchmarks/FORMAT_RESULTS_v0.1.md](benchmarks/FORMAT_RESULTS_v0.1.md) — Live 4-way input format benchmark (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`) across `qwen2.5:1.5b` and `olmo3-direct`.
-- [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md) — Live 3-arm stagnation & orthogonal handoff benchmark (`FeedbackCatchGuard`: `−56.2%` tokens on Early HOLD, `2×` solve rate at `−41.9%` tokens on Orthogonal Handoff).
-- [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
-- [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
-- [src/antwire/toon_adapter.py](src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
-- [examples/demo_inter_model_bus.py](examples/demo_inter_model_bus.py) — End-to-end runnable multi-model bus demo.
+- [docs/ARCHITECTURE_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/docs/ARCHITECTURE_v0.1.md) — 5-layer Communication Fabric model, ecosystem integration map (`A2A`, `MCP`, `SPIFFE`, `W3C Trace Context`), and delivery plan.
+- [docs/SPEC_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/docs/SPEC_v0.1.md) — Canonical wire schema, EUT typestate, `EvidenceCertificate`, orthogonality & source independence, Policy DSL EBNF.
+- [docs/CRYPTO_AND_ENCRYPTION.md](https://github.com/Zergus2024/antwire/blob/main/docs/CRYPTO_AND_ENCRYPTION.md) — Threat model, `RootAuthority`, Ed25519 attestation, ephemeral-static X25519/AES-256-GCM (plus explicit FS/PCS & MLS/HPKE notes).
+- [docs/TRACEABILITY_EU_AI_ACT.md](https://github.com/Zergus2024/antwire/blob/main/docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
+- [benchmarks/RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/RESULTS_v0.1.md) — Live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.68×` speedup, `2.09 ms/pkt` overhead, `0/16` vs `8/16` Byzantine FAR, `p = 0.0078`).
+- [benchmarks/FORMAT_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FORMAT_RESULTS_v0.1.md) — Live 4-way input format benchmark (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`) across `qwen2.5:1.5b` and `olmo3-direct`.
+- [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md) — Live 3-arm stagnation & orthogonal handoff benchmark (`FeedbackCatchGuard`: `−56.2%` tokens on Early HOLD, `2×` solve rate at `−41.9%` tokens on Orthogonal Handoff).
+- [docs/BENCHMARK_PLAN.md](https://github.com/Zergus2024/antwire/blob/main/docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
+- [visualizer/antwire_visualizer.html](https://github.com/Zergus2024/antwire/blob/main/visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
+- [src/antwire/toon_adapter.py](https://github.com/Zergus2024/antwire/blob/main/src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
+- [src/antwire/feedback_catch.py](https://github.com/Zergus2024/antwire/blob/main/src/antwire/feedback_catch.py) — Deterministic SHA-256 stagnation & oscillation guard (`FeedbackCatchGuard` → `EutState.HOLD`).
+- [examples/demo_inter_model_bus.py](https://github.com/Zergus2024/antwire/blob/main/examples/demo_inter_model_bus.py) — End-to-end runnable multi-model bus demo.
 
 ### Planned Roadmap
-- **v0.1.1 (Current):** Hardened Python reference protocol (Root-CA attested identities, role-bound transitions, mandatory `EvidenceCertificate` & `GATE` signature, source independence, replay guard, EU AI Act tracer).
-- **v0.2 (Next):** Task Lifecycle (`CREATED -> REVIEW -> COMPLETED` orthogonal to EUT state), AgentCard capability discovery, verifiable Context References, full Evidence Independence Graph, and `A2A` / `MCP` / `OpenAI Agents SDK` drop-in connectors.
-- **v0.3+ (Future):** Optional Rust core (`PyO3`), MLS/HPKE transport wrapper for full receiver-side FS/PCS, and automated `Z3` SMT policy verification.
+- **v0.1.1 (Current):** Hardened Python reference protocol (Root-CA attested identities, role-bound monotonic stage transitions, dissent-safe quorum, mandatory `EvidenceCertificate` & `GATE` signature, source independence, replay guard, `FeedbackCatchGuard`, EU AI Act tracer).
+- **v0.2 (Next):** Task Contract (`Execution != Acceptance`, `write_scope` enforcement, Gate-owned `idempotency_key` + `attempt`), `F6` spec-coverage clauses in `EvidenceCertificate`, SCEI KV-cache prefix helper, optional stdlib `SqliteLedgerStore`, and `A2A` / `MCP` connectors.
+- **v0.3+ (Future):** Integer `timestamp_us` strict RFC 8785 JCS cross-language wire format, optional Rust core (`PyO3`), MLS/HPKE transport wrapper for full receiver-side FS/PCS, and automated `Z3` SMT policy verification.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](https://github.com/Zergus2024/antwire/blob/main/LICENSE).

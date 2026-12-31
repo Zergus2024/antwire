@@ -53,6 +53,17 @@ class TestToonAdapter(unittest.TestCase):
         with self.assertRaises(ToonFormatError):
             parse_toon_table_strict(bad, expected_table="evidence", expected_fields=["id", "score"], expected_count=1)
 
+    def test_lossless_roundtrip_with_windows_backslashes_and_regex(self) -> None:
+        fields = ["id", "path"]
+        rows = [
+            {"id": "p1", "path": r"C:\new_dir\raw\test"},
+            {"id": "p2", "path": "line1\nC:\\next\\r\\n"},
+        ]
+        rendered = render_toon_table("paths", fields, rows)
+        parsed = parse_toon_table_strict(rendered, expected_table="paths", expected_fields=fields, expected_count=2)
+        self.assertEqual(parsed[0]["path"], r"C:\new_dir\raw\test")
+        self.assertEqual(parsed[1]["path"], "line1\nC:\\next\\r\\n")
+
 
 if __name__ == "__main__":
     unittest.main()

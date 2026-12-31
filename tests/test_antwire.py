@@ -215,6 +215,46 @@ class TestAntWireV011(unittest.TestCase):
         tracer.spans[0] = replace(tracer.spans[0], decision="FORGED")
         self.assertFalse(tracer.verify_trace(self.registry))
 
+    def test_verifier_dissent_cannot_be_overridden_by_second_verifier(self) -> None:
+        p0 = self.bus.create_packet("pkt-dissent", self.prod_a, self.consumer.agent_id, {"op": "deploy"}, producer_source_ids=("src_a",))
+        p1 = self.bus.sanitize(p0, self.san)
+        p2_bad = self.bus.verify(p1, self.ver_b, EutState.FALSE_RESOLUTION, evidence=self.cert_b)
+        p2_override = self.bus.verify(p2_bad, self.ver_c, EutState.RESOLVED, evidence=self.cert_c)
+        ctx = self.bus.build_policy_context(p2_override)
+        self.assertTrue(ctx["any_verifier_dissent"])
+        self.assertEqual(ctx["verifier_count"], 1)
+        with self.assertRaises(PolicyDeniedError):
+            self.bus.admit(p2_override, gate_signer=self.gate)
+
+    def test_act_irreversible_requires_two_distinct_verifier_families(self) -> None:
+        ver_b2 = EnclaveKeyPair.generate("ver_b2", "VERIFIER", "family_beta")
+        self.registry.register(self.root_ca.issue_identity(ver_b2))
+        cert_b2 = EvidenceCertificate("independent_audit", "beta_v2", sha256_canonical({"ok": 3}), source_ids=("src_b2",))
+
+        p0 = self.bus.create_packet("pkt-same-ver-fam", self.prod_a, self.consumer.agent_id, {"op": "deploy"}, producer_source_ids=("src_a",))
+        p1 = self.bus.sanitize(p0, self.san)
+        p2a = self.bus.verify(p1, self.ver_b, EutState.RESOLVED, evidence=self.cert_b)
+        p2b = self.bus.verify(p2a, ver_b2, EutState.RESOLVED, evidence=cert_b2)
+        p3 = self.bus.admit(p2b, gate_signer=self.gate)
+        ctx = self.bus.build_policy_context(p3)
+        self.assertEqual(ctx["verifier_count"], 2)
+        self.assertEqual(ctx["distinct_verifier_families"], 1)
+        self.assertFalse(self.bus.policy.evaluate("ACT_IRREVERSIBLE", ctx).allowed)
+
+    def test_stage_skip_bypass_without_sanitized_rejected(self) -> None:
+        p0 = self.bus.create_packet("pkt-skip", self.prod_a, self.consumer.agent_id, {"op": "run"})
+        att_ver = self.bus._sign_attestation(
+            p0, self.ver_b, StageName.ORTHOGONALLY_VERIFIED, EutState.RESOLVED, note="skipped_san", evidence=self.cert_b
+        )
+        forged_skip = replace(
+            p0,
+            stage=StageName.ORTHOGONALLY_VERIFIED,
+            eut_state=EutState.RESOLVED,
+            attestations=p0.attestations + (att_ver,),
+        )
+        with self.assertRaises(VerificationError):
+            self.bus.admit(forged_skip, gate_signer=self.gate)
+
 
 if __name__ == "__main__":
     unittest.main()

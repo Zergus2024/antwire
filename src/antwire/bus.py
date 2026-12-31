@@ -29,6 +29,14 @@ DEFAULT_INJECTION_PATTERNS = (
 )
 
 
+_STAGE_RANK = {
+    StageName.UNTRUSTED: 0,
+    StageName.SANITIZED: 1,
+    StageName.ORTHOGONALLY_VERIFIED: 2,
+    StageName.ADMITTED: 3,
+}
+
+
 class AntWireError(Exception):
     """Base error for AntWire protocol violations."""
 
@@ -136,11 +144,17 @@ class AntBus:
         )
 
     def verify_attestation_chain(self, packet: AntPacket[Any]) -> None:
-        """Verifies every Ed25519 signature, Root-attested role & family binding, and chain link on a packet."""
+        """Verifies every Ed25519 signature, Root-attested role & family binding, stage monotonicity, and chain link."""
         if not packet.attestations:
             raise VerificationError("Packet has no cryptographic attestations.")
+        if packet.attestations[0].stage != StageName.UNTRUSTED:
+            raise VerificationError(
+                f"Attestation chain must start at UNTRUSTED, got {packet.attestations[0].stage.value}."
+            )
         expected_prev = "0" * 64
         core_digest = packet.core_digest_sha256()
+        prev_rank = -1
+        seen_stages: set[StageName] = set()
         for idx, att in enumerate(packet.attestations):
             ident = self.registry.get(att.signer_id)
             if ident is None:
@@ -150,6 +164,15 @@ class AntBus:
             expected_role = REQUIRED_ROLE_FOR_STAGE[att.stage]
             if att.signer_role != expected_role:
                 raise VerificationError(f"Unauthorized signer role {att.signer_role!r} for stage {att.stage.value}")
+            rank = _STAGE_RANK[att.stage]
+            if rank < prev_rank:
+                raise VerificationError(f"Non-monotonic stage transition at attestation #{idx}: {att.stage.value}")
+            if att.stage == StageName.ORTHOGONALLY_VERIFIED and StageName.SANITIZED not in seen_stages:
+                raise VerificationError(f"Stage-skip violation at attestation #{idx}: SANITIZED stage was skipped.")
+            if att.stage == StageName.ADMITTED and (
+                StageName.SANITIZED not in seen_stages or StageName.ORTHOGONALLY_VERIFIED not in seen_stages
+            ):
+                raise VerificationError(f"Stage-skip violation at attestation #{idx}: missing prerequisite stages before ADMITTED.")
             if att.stage == StageName.ORTHOGONALLY_VERIFIED and att.evidence is None:
                 raise VerificationError(f"Missing structured EvidenceCertificate in VERIFIER attestation #{idx}")
             if att.prev_attestation_sha256 != expected_prev:
@@ -159,6 +182,8 @@ class AntBus:
             if not self.registry.verify_signature(att.signer_id, att.signable_body(), att.signature_ed25519_hex):
                 raise VerificationError(f"Invalid Ed25519 signature at attestation #{idx} ({att.signer_id})")
             expected_prev = att.digest_sha256()
+            prev_rank = rank
+            seen_stages.add(att.stage)
 
         last = packet.attestations[-1]
         if last.stage != packet.stage or last.eut_state != packet.eut_state:
@@ -171,10 +196,12 @@ class AntBus:
             self.registry.is_revoked(a.signer_id) for a in packet.attestations
         )
         ver_atts = [a for a in packet.attestations if a.stage == StageName.ORTHOGONALLY_VERIFIED]
-        verifier_families = {a.signer_family for a in ver_atts}
+        resolved_ver_atts = [a for a in ver_atts if a.eut_state == EutState.RESOLVED]
+        any_verifier_dissent = any(a.eut_state != EutState.RESOLVED for a in ver_atts)
+        verifier_families = {a.signer_family for a in resolved_ver_atts}
         same_family_verified = any(a.signer_family == packet.producer_family for a in ver_atts)
-        orthogonal_verifiers = {a.signer_id for a in ver_atts if a.signer_family != packet.producer_family}
-        has_evidence = bool(ver_atts) and all(a.evidence is not None for a in ver_atts)
+        orthogonal_verifiers = {a.signer_id for a in resolved_ver_atts if a.signer_family != packet.producer_family}
+        has_evidence = bool(resolved_ver_atts) and all(a.evidence is not None for a in resolved_ver_atts)
 
         # Source independence check: detect shared source_ids between producer and any verifier, or between verifiers
         seen_sources: set[str] = set(packet.producer_source_ids)
@@ -193,6 +220,7 @@ class AntBus:
             "eut_state": packet.eut_state.value,
             "expired": expired,
             "any_signer_revoked": any_revoked,
+            "any_verifier_dissent": any_verifier_dissent,
             "same_family_verified": same_family_verified,
             "shared_source_overlap": shared_source_overlap,
             "has_evidence_certificate": has_evidence,

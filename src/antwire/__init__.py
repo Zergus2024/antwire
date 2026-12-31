@@ -1,4 +1,6 @@
 """AntWire v0.1.1 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
+__version__ = "0.1.1"
+
 from .bus import AntBus, AntWireError, PolicyDeniedError, SanitizationError, VerificationError
 from .crypto import (
     AgentKeyRegistry,
@@ -39,6 +41,7 @@ from .types import (
 )
 
 __all__ = [
+    "__version__",
     "PROTOCOL_VERSION",
     "EutState",
     "StageName",

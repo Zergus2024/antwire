@@ -14,10 +14,11 @@ permit READ when expired == false and any_signer_revoked == false;
 permit SANITIZE when stage == "UNTRUSTED" and expired == false and any_signer_revoked == false;
 permit VERIFY when stage == "SANITIZED" and expired == false and any_signer_revoked == false;
 permit ADMIT when stage == "ORTHOGONALLY_VERIFIED" and eut_state == "RESOLVED" and verifier_count >= 1 and has_evidence_certificate == true;
-permit ACT_IRREVERSIBLE when stage == "ADMITTED" and eut_state == "RESOLVED" and verifier_count >= 2 and has_evidence_certificate == true;
+permit ACT_IRREVERSIBLE when stage == "ADMITTED" and eut_state == "RESOLVED" and verifier_count >= 2 and distinct_verifier_families >= 2 and has_evidence_certificate == true;
 
 forbid ADMIT when same_family_verified == true;
 forbid ADMIT when shared_source_overlap == true;
+forbid ADMIT when any_verifier_dissent == true;
 forbid ADMIT when expired == true;
 forbid ADMIT when any_signer_revoked == true;
 forbid ADMIT when eut_state == "EXPANDING";
@@ -26,6 +27,7 @@ forbid ADMIT when eut_state == "FALSE_RESOLUTION";
 
 forbid ACT_IRREVERSIBLE when same_family_verified == true;
 forbid ACT_IRREVERSIBLE when shared_source_overlap == true;
+forbid ACT_IRREVERSIBLE when any_verifier_dissent == true;
 forbid ACT_IRREVERSIBLE when expired == true;
 forbid ACT_IRREVERSIBLE when any_signer_revoked == true;
 forbid ACT_IRREVERSIBLE when eut_state != "RESOLVED";

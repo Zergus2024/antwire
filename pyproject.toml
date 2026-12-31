@@ -5,16 +5,49 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "antwire"
 version = "0.1.1"
-description = "AntWire: Epistemic Wire Protocol & Total Policy DSL — Root-attested Ed25519, E2E X25519/AES-256-GCM, cross-family & source independence, and EU AI Act traceability for multi-model AI."
+description = "AntWire: Epistemic Wire Protocol & Total Policy DSL — Root-attested Ed25519, E2E X25519/AES-256-GCM, cross-family & source independence, stagnation guard, and EU AI Act traceability for multi-model AI."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 authors = [
     {name = "Ivan Andrescov"}
 ]
+keywords = [
+    "multi-agent",
+    "ai-safety",
+    "agent-protocol",
+    "e2e-encryption",
+    "ed25519",
+    "policy-dsl",
+    "eu-ai-act",
+    "traceability",
+    "llm",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security :: Cryptography",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
 dependencies = [
     "cryptography>=41.0.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Zergus2024/antwire"
+Repository = "https://github.com/Zergus2024/antwire"
+Documentation = "https://github.com/Zergus2024/antwire/tree/main/docs"
+Issues = "https://github.com/Zergus2024/antwire/issues"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+antwire = ["py.typed"]

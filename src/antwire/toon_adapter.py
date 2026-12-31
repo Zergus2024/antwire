@@ -15,6 +15,16 @@ import re
 from typing import Any, Sequence
 
 _HEADER_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)\]\{([^}]+)\}:\s*$")
+_UNESCAPE_RE = re.compile(r"\\([\\nr])")
+_UNESCAPE_MAP = {"\\": "\\", "n": "\n", "r": "\r"}
+
+
+def _escape_cell(val: str) -> str:
+    return val.replace("\\", "\\\\").replace("\r", "\\r").replace("\n", "\\n")
+
+
+def _unescape_cell(val: str) -> str:
+    return _UNESCAPE_RE.sub(lambda m: _UNESCAPE_MAP[m.group(1)], val)
 
 
 class ToonFormatError(ValueError):
@@ -48,8 +58,8 @@ def render_toon_table(table_name: str, fields: Sequence[str], rows: Sequence[dic
     for row in rows:
         buf = io.StringIO()
         writer = csv.writer(buf, delimiter=",", quotechar='"', quoting=csv.QUOTE_MINIMAL, lineterminator="")
-        writer.writerow([_format_cell(row.get(f)) for f in field_list])
-        encoded_row = buf.getvalue().replace("\r\n", "\\n").replace("\n", "\\n")
+        writer.writerow([_escape_cell(_format_cell(row.get(f))) for f in field_list])
+        encoded_row = buf.getvalue()
         lines.append("  " + encoded_row)
     return "\n".join(lines)
 
@@ -93,5 +103,5 @@ def parse_toon_table_strict(
         cells = next(csv.reader([row_text], delimiter=",", quotechar='"'))
         if len(cells) != len(fields):
             raise ToonFormatError(f"Row {idx} column mismatch: expected {len(fields)}, got {len(cells)}")
-        parsed.append({k: v.replace("\\n", "\n") for k, v in zip(fields, cells)})
+        parsed.append({k: _unescape_cell(v) for k, v in zip(fields, cells)})
     return parsed
