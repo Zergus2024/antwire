@@ -1,6 +1,6 @@
 """Programmatic claim verifier for AntWire v0.1.1 README & benchmark reports.
 
-Reads the 4 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 6 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -97,6 +97,19 @@ def main() -> int:
     assert_eq("r5.only_15b_solved", r5["comparison_vs_archived_N24"]["cross_family_overlap_A_vs_D"]["only_15b_solved"], 1)
     assert_eq("r5.union_solved", r5["comparison_vs_archived_N24"]["cross_family_overlap_A_vs_D"]["union_15b_or_7b"], 17)
     assert_eq("r5.arm_d_vs_a_p", r5["comparison_vs_archived_N24"]["ArmD_vs_ArmA_mcnemar"]["p_exact"], 0.039062)
+
+    # 6. Matched-Accuracy Arm A Control (400/512/320 turn budgets, N=24 clean tasks)
+    r6 = _load("antwire_v011_abc_matched_arm_a_ollama_report.json")
+    assert_eq("r6.mock_mode", r6["mock_mode"], False)
+    assert_eq("r6.n_clean", r6["n_clean"], 24)
+    assert_eq("r6.arm_a_admitted", r6["ArmA_Matched_FreeTextChat"]["clean_admitted"], 23)
+    assert_eq("r6.arm_a_correct", r6["ArmA_Matched_FreeTextChat"]["clean_correct"], 20)
+    assert_eq("r6.arm_a_r1_correct", r6["ArmA_Matched_FreeTextChat"]["r1_raw_correct"], 21)
+    assert_eq("r6.arm_a_tokens", r6["ArmA_Matched_FreeTextChat"]["total_tokens"], 42567)
+    assert_eq("r6.arm_a_tok_per_correct", r6["ArmA_Matched_FreeTextChat"]["tokens_per_correct"], 2128.3)
+    assert_eq("r6.arm_a_time_s", r6["ArmA_Matched_FreeTextChat"]["llm_time_s"], 1119.25)
+    assert_eq("r6.tok_red_vs_matched_a", r6["comparison_vs_archived_ArmC"]["token_reduction_ArmC_vs_ArmA_Matched_pct"], 78.03)
+    assert_eq("r6.speedup_vs_matched_a", r6["comparison_vs_archived_ArmC"]["wall_clock_speedup_ArmA_Matched_over_ArmC"], 3.92)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0

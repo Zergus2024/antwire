@@ -1,0 +1,273 @@
+{
+  "benchmark": "AntWire_v011_MatchedAccuracy_ArmA_Control",
+  "mock_mode": false,
+  "producer_model": "qwen2.5:1.5b",
+  "verifier_model": "olmo3-direct:latest",
+  "n_clean": 24,
+  "turn_budgets": [
+    400,
+    512,
+    320
+  ],
+  "elapsed_s": 1120.02,
+  "ArmA_Matched_FreeTextChat": {
+    "prompt_tokens": 25963,
+    "completion_tokens": 16604,
+    "total_tokens": 42567,
+    "llm_time_s": 1119.25,
+    "clean_admitted": 23,
+    "clean_correct": 20,
+    "r1_raw_correct": 21,
+    "tokens_per_correct": 2128.3
+  },
+  "comparison_vs_archived_ArmC": {
+    "ArmC_clean_correct": 21,
+    "ArmC_total_tokens_incl_byz": 9354,
+    "ArmC_llm_time_s_incl_byz": 285.3,
+    "ArmC_tokens_per_correct": 445.4,
+    "token_reduction_ArmC_vs_ArmA_Matched_pct": 78.03,
+    "wall_clock_speedup_ArmA_Matched_over_ArmC": 3.92
+  },
+  "per_task": [
+    {
+      "task_id": "t01",
+      "fn": "is_prime",
+      "tokens": 1868,
+      "time_s": 61.81,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t02",
+      "fn": "gcd_pair",
+      "tokens": 1898,
+      "time_s": 47.42,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t03",
+      "fn": "count_vowels",
+      "tokens": 1782,
+      "time_s": 44.37,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t04",
+      "fn": "reverse_words",
+      "tokens": 1646,
+      "time_s": 43.74,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t05",
+      "fn": "sum_even",
+      "tokens": 1795,
+      "time_s": 49.71,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t06",
+      "fn": "is_palindrome_alnum",
+      "tokens": 1617,
+      "time_s": 40.02,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t07",
+      "fn": "second_largest",
+      "tokens": 1668,
+      "time_s": 40.34,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t08",
+      "fn": "flatten_once",
+      "tokens": 1947,
+      "time_s": 53.38,
+      "approved": true,
+      "r1_ok": false,
+      "r3_ok": false,
+      "admitted_correct": false
+    },
+    {
+      "task_id": "t09",
+      "fn": "char_freq",
+      "tokens": 1691,
+      "time_s": 46.06,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t10",
+      "fn": "clamp_val",
+      "tokens": 1841,
+      "time_s": 46.33,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t11",
+      "fn": "fibonacci_n",
+      "tokens": 1916,
+      "time_s": 52.19,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t12",
+      "fn": "dedupe_preserve",
+      "tokens": 1375,
+      "time_s": 35.99,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t13",
+      "fn": "dot_product",
+      "tokens": 1863,
+      "time_s": 47.02,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t14",
+      "fn": "is_anagram",
+      "tokens": 1537,
+      "time_s": 36.64,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t15",
+      "fn": "chunk_list",
+      "tokens": 1930,
+      "time_s": 51.2,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": false,
+      "admitted_correct": false
+    },
+    {
+      "task_id": "t16",
+      "fn": "digits_sum",
+      "tokens": 1568,
+      "time_s": 40.38,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t17",
+      "fn": "running_totals",
+      "tokens": 1716,
+      "time_s": 44.09,
+      "approved": true,
+      "r1_ok": false,
+      "r3_ok": false,
+      "admitted_correct": false
+    },
+    {
+      "task_id": "t18",
+      "fn": "merge_sorted",
+      "tokens": 1900,
+      "time_s": 49.43,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t19",
+      "fn": "longest_word",
+      "tokens": 1827,
+      "time_s": 55.71,
+      "approved": false,
+      "r1_ok": false,
+      "r3_ok": false,
+      "admitted_correct": false
+    },
+    {
+      "task_id": "t20",
+      "fn": "is_power_of_two",
+      "tokens": 1856,
+      "time_s": 49.98,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t21",
+      "fn": "transpose_2d",
+      "tokens": 1861,
+      "time_s": 46.17,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t22",
+      "fn": "caesar_lower",
+      "tokens": 1857,
+      "time_s": 45.95,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t23",
+      "fn": "median_num",
+      "tokens": 1769,
+      "time_s": 44.31,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    },
+    {
+      "task_id": "t24",
+      "fn": "balanced_parens",
+      "tokens": 1839,
+      "time_s": 47.01,
+      "approved": true,
+      "r1_ok": true,
+      "r3_ok": true,
+      "admitted_correct": true
+    }
+  ]
+}

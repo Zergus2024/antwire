@@ -58,8 +58,8 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 
 > **Live CPU benchmark completed on hardened `AntWire v0.1.1` (`qwen2.5:1.5b` producer + `olmo3-direct:latest` orthogonal verifier, `N=24` clean + `16` Byzantine probes, `mock=False`, `2/2` replications):** see full report, real 40-span signed EU AI Act JSONL trace, and honest caveats in [benchmarks/RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/RESULTS_v0.1.md).
 
-- **Tokens (`Arm C` vs `Arm A` 3-turn free-text chat):** **`35,338 → 9,354` (`−73.53%`)**
-- **Wall-clock LLM speedup (`Arm A` / `Arm C`):** **`4.68×`** (`1,334.4 s → 285.3 s`), plus `−5.6%` LLM time even vs. unsigned stateless JSON (`Arm B`) via pre-LLM fail-fast rejection of control injections.
+- **Tokens (`Arm C` vs `Arm A` 3-turn free-text chat):** **`35,338 → 9,354` (`−73.53%`)** vs capped Arm A, and **`42,567 → 9,354` (`−78.03%`, `4.78×` fewer tokens/correct)** vs the **Matched-Accuracy Arm A control** (`400/512/320` generous turn budgets: `20/24 = 83.3%` clean correct vs Arm C `21/24 = 87.5%`, with `t15` regressing during Round-3 chat revision!)
+- **Wall-clock LLM speedup (`Arm A` / `Arm C`):** **`4.68×`** vs capped Arm A (`1,334.4 s → 285.3 s`) and **`3.92×`** vs Matched-Accuracy Arm A (`1,119.3 s` clean-only `→ 285.3 s` incl. 16 Byzantine probes), plus `−5.6%` LLM time vs unsigned stateless JSON (`Arm B`) via pre-LLM fail-fast rejection of control injections.
 - **Cryptographic + policy + EU AI Act trace overhead:** **`2.093 ms/packet`** (`0.03%` of total LLM time).
 - **Byzantine admission (`FAR`, `N=16`):** **`0 / 16 (0.0%, 95% CI [0.0%, 19.4%])`** vs. **`8 / 16 (50.0%)`** in Arms A & B (**exact McNemar `p = 0.0078`** across forged certs, same-family, shared-source, and replay attacks; text-only probes tied `0/8` on `olmo3-direct` — reported transparently in `RESULTS_v0.1.md`).
 - **Real signed trace (`40` spans):** [antwire_v011_eu_trace_ollama.jsonl](https://github.com/Zergus2024/antwire/blob/main/benchmarks/results/antwire_v011_eu_trace_ollama.jsonl) — drag & drop directly into [visualizer/antwire_visualizer.html](https://github.com/Zergus2024/antwire/blob/main/visualizer/antwire_visualizer.html)!
@@ -72,7 +72,7 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 - **Obfuscation Hardening Smoke Test & Causal Field-Order Test (`N=24` live Ollama):** see [benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md).
   - **Detect-only Unicode/homoglyph sanitizer (`N=12` attacks + `N=12` clean EN/RU/RO smoke test):** blocks **`12/12`** obfuscated directives vs `0/12` naive ASCII regex, **`0/12`** clean multilingual false positives at **`0.0137 ms/pkt`** without mutating UTF-8 source bytes.
   - **Honest falsification of naive `Evidence-First` JSON judging:** under bounded generation (`num_predict=140`), `EvidenceFirst` did NOT improve net accuracy (`qwen2.5:1.5b` `58.3%` vs `62.5%`; `olmo3-direct` `66.7%` vs `83.3%` due to `+25 pp` clean-FRR paranoia and `2` budget truncations) — reinforcing why AntWire mandates executable `EvidenceCertificate` over prompt-schema tricks.
-- **Reproducible claim verifier:** run `python benchmarks/verify_antwire_claims.py` to programmatically cross-check all 52 headline numbers above against the 5 raw archived JSON artifacts.
+- **Reproducible claim verifier:** run `python benchmarks/verify_antwire_claims.py` to programmatically cross-check all 62 headline numbers above against the 6 raw archived JSON artifacts.
 
 ---
 
