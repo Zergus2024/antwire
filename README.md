@@ -28,13 +28,13 @@ Most multi-agent AI systems coordinate models by passing **unbounded, unsigned f
 
 | Pillar | Mechanism in AntWire v0.1.1 | Security / Engineering Role |
 |---|---|---|
-| **1. Stateless Typed Envelopes** | Immutable canonical JSON (`AntPacket[Stage]`) with TTL + replay guard | Removes unbounded free-text chat history and blocks duplicate admission replays |
-| **2. Root-Attested Enclave Identity** | `RootAuthority` signs `AgentIdentity` (`pubkey + role + model_family + model_card_sha256`) | Prevents workers from self-declaring privileged roles (`GATE`/`VERIFIER`) or spoofing model families |
+| **1. Stateless Typed Envelopes** | Immutable canonical JSON (`AntPacket[Stage]`) with TTL + stateful Gate replay guard | Removes unbounded free-text chat history and blocks duplicate admission replays |
+| **2. Root-CA Authenticated Identity** | `RootAuthority` signs `AgentIdentity` (`pubkey + role + model_family + model_card_sha256`) | Prevents workers from self-declaring privileged roles (`GATE`/`VERIFIER`) or spoofing model families *(software Root CA in v0.1.1; hardware TEE optional in prod)* |
 | **3. Role-Bound Ed25519 Transitions** | Strict role check per stage + mandatory `EvidenceCertificate` + mandatory `GATE` signature | Eliminates bare self-declared `RESOLVED` claims and unsigned admissions |
 | **4. End-to-End Payload Encryption** | **X25519 (ephemeral-static) + HKDF-SHA256 + AES-256-GCM** with routing AAD | Confidential payloads remain opaque to relays/auditors *(see honest FS/PCS boundary in `docs/CRYPTO_AND_ENCRYPTION.md`)* |
 | **5. Family & Source Independence** | Structural invariants: `same_family_verified == false` and `shared_source_overlap == false` | Blocks same-family echo chambers and single-source double counting |
 | **6. Total Policy DSL** | Loop-free `permit` / `forbid` rules (`forbid` overrides `permit`), **linear $O(R \cdot C)$ termination** | Decidable, fail-closed admission rules ready for future SMT/Z3 verification |
-| **7. Tamper-Evident Traceability** | Hash-chained, Ed25519-signed `TraceSpan` JSONL export (`InterModelTracer`) | Privacy-preserving audit trail aligned with EU AI Act Art. 12 / Art. 14 readiness |
+| **7. Tamper-Evident Traceability** | Hash-chained, Ed25519-signed `TraceSpan` JSONL export (`InterModelTracer`) | Privacy-preserving, EU AI Act-oriented audit trail *(technical logging primitive; not legal compliance certification)* |
 
 ---
 
@@ -94,11 +94,11 @@ python examples/demo_inter_model_bus.py
 - [docs/TRACEABILITY_EU_AI_ACT.md](https://github.com/Zergus2024/antwire/blob/main/docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
 - [benchmarks/RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/RESULTS_v0.1.md) — Live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.68×` speedup, `2.09 ms/pkt` overhead, `0/16` vs `8/16` Byzantine FAR, `p = 0.0078`).
 - [benchmarks/FORMAT_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FORMAT_RESULTS_v0.1.md) — Live 4-way input format benchmark (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`) across `qwen2.5:1.5b` and `olmo3-direct`.
-- [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md) — Live 3-arm stagnation & orthogonal handoff benchmark (`N=24`: `−56.1%` tokens on Early HOLD; `70.8%` vs `37.5%` solved, `p = 0.0078`, at `−40.8%` tokens on Orthogonal Handoff).
-- [benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md) — Live Unicode/homoglyph obfuscation stress test (`12/12` vs `0/12`, `0.014 ms/pkt`) + empirical falsification of naive `Evidence-First` JSON judging.
+- [benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/FEEDBACK_CATCH_RESULTS_v0.1.md) — Live 4-arm stagnation, orthogonal handoff & 7B-alone control benchmark (`N=24`: `−56.1%` tokens on Early HOLD; `17/24` vs `9/24` Naive & `16/24` 7B-alone).
+- [benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/OBFUSCATION_AND_FIELD_ORDER_v0.1.md) — Live Unicode/homoglyph obfuscation smoke test (`12/12` vs `0/12`, `0.014 ms/pkt`) + empirical falsification of naive `Evidence-First` JSON judging.
 - [docs/BENCHMARK_PLAN.md](https://github.com/Zergus2024/antwire/blob/main/docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
 - [visualizer/antwire_visualizer.html](https://github.com/Zergus2024/antwire/blob/main/visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
-- [src/antwire/toon_adapter.py](https://github.com/Zergus2024/antwire/blob/main/src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
+- [src/antwire/toon_adapter.py](https://github.com/Zergus2024/antwire/blob/main/src/antwire/toon_adapter.py) — Optional opt-in **TOON** string-typed tabular boundary adapter with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
 - [src/antwire/feedback_catch.py](https://github.com/Zergus2024/antwire/blob/main/src/antwire/feedback_catch.py) — Deterministic SHA-256 stagnation & oscillation guard (`FeedbackCatchGuard` → `EutState.HOLD`).
 - [examples/demo_inter_model_bus.py](https://github.com/Zergus2024/antwire/blob/main/examples/demo_inter_model_bus.py) — End-to-end runnable multi-model bus demo.
 
