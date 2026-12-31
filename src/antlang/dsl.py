@@ -1,0 +1,142 @@
+"""Total, non-Turing-complete AntLang Policy DSL parser and deny-overrides evaluator."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+DEFAULT_POLICY_DSL = """
+# AntLang v0.1 Default Admission & Action Policy
+# Semantics: forbid ALWAYS overrides permit; default is DENY (fail-closed).
+
+permit READ when expired == false and any_signer_revoked == false;
+permit SANITIZE when stage == "UNTRUSTED" and expired == false and any_signer_revoked == false;
+permit VERIFY when stage == "SANITIZED" and expired == false and any_signer_revoked == false;
+permit ADMIT when stage == "ORTHOGONALLY_VERIFIED" and eut_state == "RESOLVED" and verifier_count >= 1;
+permit ACT_IRREVERSIBLE when stage == "ADMITTED" and eut_state == "RESOLVED" and verifier_count >= 2;
+
+forbid ADMIT when same_family_verified == true;
+forbid ADMIT when expired == true;
+forbid ADMIT when any_signer_revoked == true;
+forbid ADMIT when eut_state == "EXPANDING";
+forbid ADMIT when eut_state == "HOLD";
+forbid ADMIT when eut_state == "FALSE_RESOLUTION";
+
+forbid ACT_IRREVERSIBLE when same_family_verified == true;
+forbid ACT_IRREVERSIBLE when expired == true;
+forbid ACT_IRREVERSIBLE when any_signer_revoked == true;
+forbid ACT_IRREVERSIBLE when eut_state != "RESOLVED";
+""".strip()
+
+_VALID_ACTIONS = {"READ", "SANITIZE", "VERIFY", "ADMIT", "ACT_IRREVERSIBLE"}
+_VALID_OPS = ("==", "!=", ">=", "<=", ">", "<")
+_STMT_RE = re.compile(r"^(permit|forbid)\s+([A-Z_]+)\s+when\s+(.+);$")
+_CLAUSE_RE = re.compile(r"^([a-z_][a-z0-9_]*)\s*(==|!=|>=|<=|>|<)\s*(.+)$")
+
+
+def _parse_literal(raw: str) -> Any:
+    s = raw.strip()
+    if s == "true":
+        return True
+    if s == "false":
+        return False
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        return s[1:-1]
+    try:
+        return int(s) if "." not in s else float(s)
+    except ValueError as exc:
+        raise ValueError(f"Invalid policy literal: {raw!r}") from exc
+
+
+@dataclass(frozen=True)
+class PolicyClause:
+    field: str
+    op: str
+    value: Any
+
+    def matches(self, ctx: dict[str, Any]) -> bool:
+        if self.field not in ctx:
+            return False
+        lhs = ctx[self.field]
+        rhs = self.value
+        if self.op == "==":
+            return lhs == rhs
+        if self.op == "!=":
+            return lhs != rhs
+        if self.op == ">=":
+            return lhs >= rhs
+        if self.op == "<=":
+            return lhs <= rhs
+        if self.op == ">":
+            return lhs > rhs
+        if self.op == "<":
+            return lhs < rhs
+        raise ValueError(f"Unsupported operator: {self.op}")
+
+
+@dataclass(frozen=True)
+class PolicyRule:
+    effect: str  # "permit" | "forbid"
+    action: str
+    clauses: tuple[PolicyClause, ...]
+    raw_text: str
+
+    def matches(self, ctx: dict[str, Any]) -> bool:
+        return all(c.matches(ctx) for c in self.clauses)
+
+
+@dataclass(frozen=True)
+class PolicyDecision:
+    allowed: bool
+    action: str
+    matched_permits: tuple[str, ...]
+    matched_forbids: tuple[str, ...]
+    reason: str
+
+
+class PolicyEngine:
+    """Guaranteed-terminating deny-overrides policy evaluator."""
+
+    def __init__(self, rules: list[PolicyRule]) -> None:
+        self.rules = tuple(rules)
+
+    @classmethod
+    def from_dsl(cls, dsl_text: str) -> "PolicyEngine":
+        rules: list[PolicyRule] = []
+        for lineno, raw_line in enumerate(dsl_text.splitlines(), 1):
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            m = _STMT_RE.match(line)
+            if not m:
+                raise ValueError(f"AntLang Policy DSL syntax error on line {lineno}: {line!r}")
+            effect, action, cond_str = m.group(1), m.group(2), m.group(3)
+            if action not in _VALID_ACTIONS:
+                raise ValueError(f"Unknown policy action on line {lineno}: {action!r}")
+            clauses: list[PolicyClause] = []
+            for part in cond_str.split(" and "):
+                cm = _CLAUSE_RE.match(part.strip())
+                if not cm:
+                    raise ValueError(f"Invalid clause on line {lineno}: {part!r}")
+                clauses.append(PolicyClause(cm.group(1), cm.group(2), _parse_literal(cm.group(3))))
+            rules.append(PolicyRule(effect=effect, action=action, clauses=tuple(clauses), raw_text=line))
+        return cls(rules)
+
+    def evaluate(self, action: str, ctx: dict[str, Any]) -> PolicyDecision:
+        if action not in _VALID_ACTIONS:
+            raise ValueError(f"Unknown action: {action!r}")
+        permits: list[str] = []
+        forbids: list[str] = []
+        for r in self.rules:
+            if r.action != action:
+                continue
+            if r.matches(ctx):
+                if r.effect == "forbid":
+                    forbids.append(r.raw_text)
+                else:
+                    permits.append(r.raw_text)
+        if forbids:
+            return PolicyDecision(False, action, tuple(permits), tuple(forbids), f"denied_by_forbid:{len(forbids)}")
+        if permits:
+            return PolicyDecision(True, action, tuple(permits), (), "allowed_by_permit")
+        return PolicyDecision(False, action, (), (), "default_deny_fail_closed")

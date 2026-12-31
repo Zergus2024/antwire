@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "antlang"
+version = "0.1.0"
+description = "Cryptographically attested, E2E-encrypted, epistemic-typed communication protocol and policy DSL for multi-model AI systems."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Ivan Andrescov"}
+]
+dependencies = [
+    "cryptography>=41.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
