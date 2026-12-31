@@ -1,6 +1,6 @@
-# AntWire (v0.1.1 — Open RFC & Reference Prototype)
+# AntWire — The Communication Fabric for Multi-Agent Intelligence
 
-**AntWire** is an open specification and reference runtime for an **Epistemic Wire Protocol & Total Policy DSL** enabling cryptographically attested, end-to-end encrypted, verifiable communication between heterogeneous AI models.
+**AntWire (`v0.1.1` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling cryptographically attested, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
 
 > **One-line positioning:** *FIPA epistemic semantics + Root-attested enclave cryptography + Cedar-style total admission policy with cross-family & source independence.*  
 > **Status:** Open discussion RFC & Phase-0 Python reference implementation (`Apache-2.0`).  
@@ -76,6 +76,7 @@ python examples/demo_inter_model_bus.py
 
 ## Documentation & Roadmap
 
+- [docs/ARCHITECTURE_v0.1.md](docs/ARCHITECTURE_v0.1.md) — 5-layer Communication Fabric model, ecosystem integration map (`A2A`, `MCP`, `SPIFFE`, `W3C Trace Context`), and delivery plan.
 - [docs/SPEC_v0.1.md](docs/SPEC_v0.1.md) — Canonical wire schema, EUT typestate, `EvidenceCertificate`, orthogonality & source independence, Policy DSL EBNF.
 - [docs/CRYPTO_AND_ENCRYPTION.md](docs/CRYPTO_AND_ENCRYPTION.md) — Threat model, `RootAuthority`, Ed25519 attestation, ephemeral-static X25519/AES-256-GCM (plus explicit FS/PCS & MLS/HPKE notes).
 - [docs/TRACEABILITY_EU_AI_ACT.md](docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
