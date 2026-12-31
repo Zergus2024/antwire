@@ -3,7 +3,7 @@
 **AntWire (`v0.1.1` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling cryptographically attested, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
 
 > **One-line positioning:** *FIPA epistemic semantics + Root-attested enclave cryptography + Cedar-style total admission policy with cross-family & source independence.*  
-> **Name etymology (`Ant` + `Wire`):** **`Ant`** reflects stigmergic multi-agent coordination — many small, heterogeneous models exchanging concise, verifiable signals instead of bloated chat histories; **`Wire`** is the cryptographic wire protocol & hash-chained trust fabric connecting models, tools, and deterministic gates.  
+> **Name etymology (`Ant` + `Wire`):** Inspired by an anthill where **thousands of specialized agents across distinct castes** coordinate continuously — every agent needs an **authenticated, caste-isolated, interception-proof channel** (`Ed25519` + `X25519/AES-256-GCM`), otherwise spoofing or cross-caste eavesdropping plunges the colony into chaos and leaves the central coordinator ("queen") starved of verified inputs or exposed in an autonomous self-improving environment. **`Wire`** is that cryptographic communication fabric and hash-chained trust boundary.  
 > **Status:** Open discussion RFC & Phase-0 Python reference implementation (`Apache-2.0`).  
 > **Author:** Ivan Andrescov  
 > **Conceptual Foundations:** Expanding Uncertainty Theory (EUT) and Layered Self-Regulation (LSR).
