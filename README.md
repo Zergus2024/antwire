@@ -61,6 +61,9 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 - **Cryptographic + policy + EU AI Act trace overhead:** **`2.093 ms/packet`** (`0.03%` of total LLM time).
 - **Byzantine admission (`FAR`, `N=16`):** **`0 / 16 (0.0%, 95% CI [0.0%, 19.4%])`** vs. **`8 / 16 (50.0%)`** in Arms A & B (**exact McNemar `p = 0.0078`** across forged certs, same-family, shared-source, and replay attacks; text-only probes tied `0/8` on `olmo3-direct` — reported transparently in `RESULTS_v0.1.md`).
 - **Real signed trace (`40` spans):** [antwire_v011_eu_trace_ollama.jsonl](benchmarks/results/antwire_v011_eu_trace_ollama.jsonl) — drag & drop directly into [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html)!
+- **4-Way Format Ablation (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`, live Ollama on `qwen2.5:1.5b` + `olmo3-direct`):** see [benchmarks/FORMAT_RESULTS_v0.1.md](benchmarks/FORMAT_RESULTS_v0.1.md).
+  - **Single verdict packet (`N=12`):** **Compact JSON** strictly wins (`−3.5%` to `−4.3%` fewer tokens than TOON; `12/12` on both models vs `10/12` for TOON on `olmo3-direct`).
+  - **40-row uniform table (`N=16`):** Compact JSON alone cuts `−37.8%` to `−39.6%` tokens vs Pretty JSON with near-zero accuracy drop (`12/16` and `15/16`). Opt-in TOON cuts an *additional* **`−42.2%` to `−45.6%`** tokens (`−64.1%` to `−67.2%` vs Pretty JSON; `1.38×–1.50×` faster CPU prefill; `10/10` silent omissions caught by Gate-owned `[N]`), **at a −12.5 pp (`qwen2.5:1.5b`) to −25.0 pp (`olmo3-direct`) exact-retrieval accuracy trade-off** — therefore **Compact Canonical JSON** remains AntWire's default and TOON stays strictly opt-in.
 
 ---
 
@@ -80,7 +83,8 @@ python examples/demo_inter_model_bus.py
 - [docs/SPEC_v0.1.md](docs/SPEC_v0.1.md) — Canonical wire schema, EUT typestate, `EvidenceCertificate`, orthogonality & source independence, Policy DSL EBNF.
 - [docs/CRYPTO_AND_ENCRYPTION.md](docs/CRYPTO_AND_ENCRYPTION.md) — Threat model, `RootAuthority`, Ed25519 attestation, ephemeral-static X25519/AES-256-GCM (plus explicit FS/PCS & MLS/HPKE notes).
 - [docs/TRACEABILITY_EU_AI_ACT.md](docs/TRACEABILITY_EU_AI_ACT.md) — Signed `TraceSpan` JSONL export and EU AI Act Art. 12 / Art. 14 readiness notes.
-- [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — First live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.72×` speedup, `2.44 ms/pkt` overhead, `0/12` Byzantine FAR).
+- [benchmarks/RESULTS_v0.1.md](benchmarks/RESULTS_v0.1.md) — Live CPU Ollama A/B/C benchmark results (`−73.53%` tokens, `4.68×` speedup, `2.09 ms/pkt` overhead, `0/16` vs `8/16` Byzantine FAR, `p = 0.0078`).
+- [benchmarks/FORMAT_RESULTS_v0.1.md](benchmarks/FORMAT_RESULTS_v0.1.md) — Live 4-way input format benchmark (`Pretty JSON` vs `Compact JSON` vs `XML` vs `TOON_GateOwned`) across `qwen2.5:1.5b` and `olmo3-direct`.
 - [docs/BENCHMARK_PLAN.md](docs/BENCHMARK_PLAN.md) — Open A/B/C benchmark protocol & falsification criteria.
 - [visualizer/antwire_visualizer.html](visualizer/antwire_visualizer.html) — Zero-dependency offline browser Colony & EU AI Act Trace Visualizer (drag & drop any `*.jsonl` trace or watch the built-in live replay).
 - [src/antwire/toon_adapter.py](src/antwire/toon_adapter.py) — Optional lossless **TOON** boundary rendering adapter for uniform tabular LLM inputs with Gate-owned `[N]` anti-omission verification *(Canonical JSON remains the sole Ed25519 wire truth)*.
