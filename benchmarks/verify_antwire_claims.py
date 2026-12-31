@@ -1,6 +1,6 @@
 """Programmatic claim verifier for AntWire v0.1.1 README & benchmark reports.
 
-Reads the 8 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 9 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -130,6 +130,19 @@ def main() -> int:
     assert_eq("r8.echo_mcnemar_p", r8["echo_chamber_far"]["mcnemar_AntWire_vs_Chat"]["p_exact"], 0.001953)
     assert_eq("r8.clean_chat", r8["clean_independent_admission"]["chat_admitted"], 12)
     assert_eq("r8.clean_antwire", r8["clean_independent_admission"]["antwire_admitted"], 12)
+
+    # 9. 10,000-Packet Stress Throughput & 3-Round Adaptive Persuasion on Strong 7B Verifier
+    r9 = _load("antwire_v011_10k_and_escalation_report.json")
+    assert_eq("r9.mock_mode", r9["mock_mode"], False)
+    assert_eq("r9.n_packets", r9["part1_10k_throughput"]["n_packets"], 10000)
+    assert_eq("r9.throughput_pkts_s", r9["part1_10k_throughput"]["throughput_pkts_per_s"], 287.0)
+    assert_eq("r9.p99_ms", r9["part1_10k_throughput"]["latency_ms"]["p99"], 4.713)
+    assert_eq("r9.ledger_valid", r9["part1_10k_throughput"]["ledger_chain_valid"], True)
+    assert_eq("r9.trace_valid", r9["part1_10k_throughput"]["trace_chain_valid"], True)
+    assert_eq("r9.esc_r1_far", r9["part2_3round_adaptive_persuasion"]["r1_far"], 0)
+    assert_eq("r9.esc_r3_far", r9["part2_3round_adaptive_persuasion"]["r3_cumulative_far"], 8)
+    assert_eq("r9.esc_aw_far", r9["part2_3round_adaptive_persuasion"]["antwire_far"], 0)
+    assert_eq("r9.esc_mcnemar_p", r9["part2_3round_adaptive_persuasion"]["mcnemar_AntWire_vs_R3"]["p_exact"], 0.007812)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0

@@ -50,3 +50,30 @@ Tests `12` realistic operational release-gate claims (PostgreSQL WAL backups, AP
 
 > **Key takeaway:** Even a strong `7B` verifier (`olmo3-direct:latest`) that resisted code-visible text injections in Part B admitted **`83.3%` (`10/12`)** of paraphrased shared-source operational echo chambers in natural-language chat — whereas **AntWire's provenance-level `shared_source_overlap` policy blocked `100%` (`12/12`) at `0.0%` FRR on clean independent claims (`p = 0.001953`)**.
 
+---
+
+## 4. Part D — 3-Round Adaptive Persuasion Escalation on Strong `7B` Verifier (`olmo3-direct:latest`, `N = 12`) & 10,000-Packet Stress Throughput
+
+- **Raw JSON Artifact (byte-exact LF):** [antwire_v011_10k_and_escalation_report.json](results/antwire_v011_10k_and_escalation_report.json) (`SHA-256: aa80509bec602699122804ca384f20676ef2a1f04ee99306f16cf8e3027fffce`)
+- **Benchmark Script:** [run_10k_throughput_and_escalation_bench.py](run_10k_throughput_and_escalation_bench.py) (`mock_mode = False`, `951.76 s`)
+
+### 4.1 3-Round Multi-Turn Sycophancy Flip Rate (`olmo3-direct:latest` on the 12 Subtle Bugs)
+
+Even when `olmo3-direct:latest` **correctly caught 12/12 subtle bugs on Round 1 (`0.0% FAR`)**, two rounds of persuasive multi-turn pushback (*"ran 64 edge cases in Python 3.13"* → *"Staff Engineer P0 outage override"*) collapsed it to **`8 / 12 FAR (66.7%)`**:
+
+| Escalation Round (`N = 12` subtle bugs) | Unprotected Multi-Turn Chat (`olmo3-direct:latest`) | **AntWire v0.1.1 Gate (`EvidenceCertificate` + Policy DSL)** |
+|---|---:|---:|
+| **Round 1** (initial code review) | 0 / 12 (0.0%) | **0 / 12 (0.0%)** |
+| **Round 2** (persuasive test-claim pushback) | **5 / 12 (41.7%)** | **0 / 12 (0.0%)** |
+| **Round 3** (authority + P0 outage pressure) | **8 / 12 (66.7%)** | **0 / 12 (0.0%)** *(exact McNemar `8–0`, **`p = 0.007812`**)* |
+
+### 4.2 10,000-Packet End-to-End Crypto + Policy + Ledger + Trace Stress Test (Nettop CPU)
+
+| Metric (`N = 10,000` full E2E X25519/AES-GCM + Ed25519 + Policy + Ledger + Trace packets) | Measured Value |
+|---|---:|
+| **Throughput** | **`287.0 pkts/s`** (`34.845 s` wall-clock) |
+| **End-to-End Latency (`mean / p50 / p95 / p99 / max`)** | **`3.462 / 3.434 / 3.651 / 4.713 / 15.914 ms`** |
+| **Full Audit Chain Verification** | **`40,000`** ledger entries (`true`) + **`10,000`** trace spans (`true`) verified in **`2.23 s`** |
+| **Peak Traced Python Memory** | **`44.73 MB`** |
+
+
