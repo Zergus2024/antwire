@@ -285,6 +285,45 @@ def main() -> int:
     assert_eq("r18.pooled.crossQ_far", p18["cross_quorum_2of2_metrics"]["bug_far"], 0.1091)
     assert_eq("r18.pooled.mcnemar_far_p", p18["paired_mcnemar_cross_quorum_vs_same_quorum"]["bug_far"]["p_exact"], 0.145996)
 
+    # 19. Live N=40 3-Lab Cloud Bug-Verification Quorum (Kaggle Model Proxy, Exact Billed USD)
+    r19 = _load("antwire_v012_cloud_3lab_quorum_report.json")
+    assert_eq("r19.mock_mode", r19["mock_mode"], False)
+    assert_eq("r19.n_tasks", r19["n_tasks"], 40)
+    assert_eq("r19.n_clean", r19["n_truly_clean"], 24)
+    assert_eq("r19.n_buggy", r19["n_truly_buggy"], 16)
+    assert_eq("r19.trace_verified", r19["antbus_production_quorum_check"]["trace_verified"], True)
+    assert_eq("r19.trace_spans", r19["antbus_production_quorum_check"]["trace_spans"], 40)
+    p19 = r19["policies"]
+    assert_eq("r19.static_mcc", p19["0_Static_Prose_Google_FlashLite"]["mcc"], 0.289)
+    assert_eq("r19.same2_mcc", p19["2_Exec_Same_2of2_OpenAI_Nano_R1_AND_R2"]["mcc"], 0.2722)
+    assert_eq("r19.google_exec_mcc", p19["3a_Exec_Cross_Single_Google_FlashLite"]["mcc"], 0.654)
+    assert_eq("r19.q2of2_gs_far", p19["4c_Quorum_2of2_Google_AND_Sonnet5"]["bug_far"], 0.0)
+    assert_eq("r19.q2of2_gs_mcc", p19["4c_Quorum_2of2_Google_AND_Sonnet5"]["mcc"], 0.5345)
+    assert_eq("r19.q2of3_acc", p19["6_Quorum_2of3_CrossLab_Majority"]["overall_acc"], 0.825)
+    assert_eq("r19.q2of3_far", p19["6_Quorum_2of3_CrossLab_Majority"]["bug_far"], 0.0)
+    assert_eq("r19.q2of3_frr", p19["6_Quorum_2of3_CrossLab_Majority"]["clean_frr"], 0.2917)
+    assert_eq("r19.q2of3_mcc", p19["6_Quorum_2of3_CrossLab_Majority"]["mcc"], 0.702)
+    assert_eq("r19.mcnemar_2of3_vs_same2_p", r19["paired_bug_far_mcnemar"]["Quorum_2of3_Majority_vs_Same_2of2_OverallAcc"]["p_exact"], 0.000977)
+    assert_eq("r19.mcnemar_2of3_vs_3and_p", r19["paired_bug_far_mcnemar"]["Quorum_2of3_Majority_vs_3Lab_AND_OverallAcc"]["p_exact"], 0.000122)
+
+    # 20. Live N=16 3-Lab NVIDIA NIM Benchmark (Poolside + Qwen4 -> Nemotron-3.5-Super-120B)
+    r20 = _load("antwire_v012_nvidia_nim_4lab_report.json")
+    assert_eq("r20.mock_mode", r20["mock_mode"], False)
+    assert_eq("r20.n_tasks", r20["n_tasks"], 16)
+    assert_eq("r20.trace_verified", r20["signed_escalation_trace_verified"], True)
+    assert_eq("r20.trace_spans", r20["signed_escalation_trace_spans"], 19)
+    m_ps = r20["models"]["poolside_laguna_xs21"]
+    assert_eq("r20.ps.a_solved", m_ps["arm_a_naive_5r"]["solved"], 2)
+    assert_eq("r20.ps.b_solved", m_ps["arm_b_antwire_early_hold"]["solved"], 2)
+    assert_eq("r20.ps.b_dup_holds", m_ps["arm_b_antwire_early_hold"]["dup_holds"], 11)
+    assert_eq("r20.ps.b_tok_save", m_ps["arm_b_antwire_early_hold"]["token_savings_vs_arm_a_pct"], 65.38)
+    assert_eq("r20.ps.c_solved", m_ps["arm_c_antwire_tiered_to_nemotron120b"]["solved"], 5)
+    m_q4 = r20["models"]["alibaba_qwen4_35b_a3b"]
+    assert_eq("r20.q4.a_solved", m_q4["arm_a_naive_5r"]["solved"], 12)
+    assert_eq("r20.q4.b_solved", m_q4["arm_b_antwire_early_hold"]["solved"], 11)
+    assert_eq("r20.q4.b_tok_save", m_q4["arm_b_antwire_early_hold"]["token_savings_vs_arm_a_pct"], 45.07)
+    assert_eq("r20.q4.c_solved", m_q4["arm_c_antwire_tiered_to_nemotron120b"]["solved"], 12)
+
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
 
