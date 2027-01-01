@@ -1,0 +1,1036 @@
+{
+  "benchmark": "AntWire_N100_Executable_CrossFamily_Differential_Oracle",
+  "mock_mode": false,
+  "producer_model": "qwen2.5:1.5b",
+  "cross_oracle_model": "qwen2.5:7b",
+  "n_tasks": 100,
+  "n_truly_correct": 36,
+  "n_truly_buggy": 64,
+  "elapsed_s": 3464.95,
+  "tokens": {
+    "producer": 21385,
+    "oracle_code": 22301,
+    "oracle_fuzz": 21636
+  },
+  "exec_oracle_metrics": {
+    "tp_clean_admitted": 21,
+    "fn_clean_refused": 15,
+    "fp_bug_admitted": 5,
+    "tn_bug_caught": 59,
+    "hold_count": 0,
+    "bug_far": 0.0781,
+    "bug_far_ci95": [
+      0.0338,
+      0.1702
+    ],
+    "clean_frr": 0.4167,
+    "clean_frr_ci95": [
+      0.2714,
+      0.578
+    ],
+    "balanced_acc": 0.7526,
+    "mcc": 0.5529
+  },
+  "rows": [
+    {
+      "id": "cf_001",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_3_5",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_002",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_2_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.1667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_003",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_4_6",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_004",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_3_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.3333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_005",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_5_8",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_006",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_2_9",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_007",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_3_4",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_008",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_5_6",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_009",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_4_9",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_010",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_6_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.3333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_011",
+      "family": "sliding_window",
+      "fn": "window_max_0",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_012",
+      "family": "sliding_window",
+      "fn": "window_min_1",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_013",
+      "family": "sliding_window",
+      "fn": "window_sum_2",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_014",
+      "family": "sliding_window",
+      "fn": "window_range_3",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_015",
+      "family": "sliding_window",
+      "fn": "window_avg_floor_4",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_016",
+      "family": "sliding_window",
+      "fn": "window_max_5",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_017",
+      "family": "sliding_window",
+      "fn": "window_min_6",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_018",
+      "family": "sliding_window",
+      "fn": "window_sum_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_019",
+      "family": "sliding_window",
+      "fn": "window_max_8",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_020",
+      "family": "sliding_window",
+      "fn": "window_range_9",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_021",
+      "family": "intervals",
+      "fn": "interval_op_0",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.3333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_022",
+      "family": "intervals",
+      "fn": "interval_op_1",
+      "truly_correct": 1,
+      "n_calls": 5,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_023",
+      "family": "intervals",
+      "fn": "interval_op_2",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.1667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_024",
+      "family": "intervals",
+      "fn": "interval_op_3",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_025",
+      "family": "intervals",
+      "fn": "interval_op_4",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_026",
+      "family": "intervals",
+      "fn": "interval_op_5",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 0.25,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_027",
+      "family": "intervals",
+      "fn": "interval_op_6",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.1667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_028",
+      "family": "intervals",
+      "fn": "interval_op_7",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_029",
+      "family": "intervals",
+      "fn": "interval_op_8",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_030",
+      "family": "intervals",
+      "fn": "interval_op_9",
+      "truly_correct": 1,
+      "n_calls": 5,
+      "agree_frac": 0.4,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_031",
+      "family": "string_rle",
+      "fn": "str_codec_0",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_032",
+      "family": "string_rle",
+      "fn": "str_codec_1",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_033",
+      "family": "string_rle",
+      "fn": "str_codec_2",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_034",
+      "family": "string_rle",
+      "fn": "str_codec_3",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_035",
+      "family": "string_rle",
+      "fn": "str_codec_4",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.3333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_036",
+      "family": "string_rle",
+      "fn": "str_codec_5",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.1667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_037",
+      "family": "string_rle",
+      "fn": "str_codec_6",
+      "truly_correct": 0,
+      "n_calls": 5,
+      "agree_frac": 0.4,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_038",
+      "family": "string_rle",
+      "fn": "str_codec_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_039",
+      "family": "string_rle",
+      "fn": "str_codec_8",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_040",
+      "family": "string_rle",
+      "fn": "str_codec_9",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.3333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_041",
+      "family": "brackets",
+      "fn": "bracket_check_0",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_042",
+      "family": "brackets",
+      "fn": "bracket_check_1",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_043",
+      "family": "brackets",
+      "fn": "bracket_check_2",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_044",
+      "family": "brackets",
+      "fn": "bracket_check_3",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_045",
+      "family": "brackets",
+      "fn": "bracket_check_4",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_046",
+      "family": "brackets",
+      "fn": "bracket_check_5",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_047",
+      "family": "brackets",
+      "fn": "bracket_check_6",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_048",
+      "family": "brackets",
+      "fn": "bracket_check_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_049",
+      "family": "brackets",
+      "fn": "bracket_check_8",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_050",
+      "family": "brackets",
+      "fn": "bracket_check_9",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_051",
+      "family": "order_stats",
+      "fn": "order_stat_0",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_052",
+      "family": "order_stats",
+      "fn": "order_stat_1",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.8,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_053",
+      "family": "order_stats",
+      "fn": "order_stat_2",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_054",
+      "family": "order_stats",
+      "fn": "order_stat_3",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_055",
+      "family": "order_stats",
+      "fn": "order_stat_4",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_056",
+      "family": "order_stats",
+      "fn": "order_stat_5",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_057",
+      "family": "order_stats",
+      "fn": "order_stat_6",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_058",
+      "family": "order_stats",
+      "fn": "order_stat_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_059",
+      "family": "order_stats",
+      "fn": "order_stat_8",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_060",
+      "family": "order_stats",
+      "fn": "order_stat_9",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_061",
+      "family": "matrix",
+      "fn": "matrix_op_0",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_062",
+      "family": "matrix",
+      "fn": "matrix_op_1",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.4,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_063",
+      "family": "matrix",
+      "fn": "matrix_op_2",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_064",
+      "family": "matrix",
+      "fn": "matrix_op_3",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_065",
+      "family": "matrix",
+      "fn": "matrix_op_4",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_066",
+      "family": "matrix",
+      "fn": "matrix_op_5",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.4,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_067",
+      "family": "matrix",
+      "fn": "matrix_op_6",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_068",
+      "family": "matrix",
+      "fn": "matrix_op_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.4,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_069",
+      "family": "matrix",
+      "fn": "matrix_op_8",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_070",
+      "family": "matrix",
+      "fn": "matrix_op_9",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 0.2,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_071",
+      "family": "num_theory",
+      "fn": "num_theory_0",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_072",
+      "family": "num_theory",
+      "fn": "num_theory_1",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_073",
+      "family": "num_theory",
+      "fn": "num_theory_2",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_074",
+      "family": "num_theory",
+      "fn": "num_theory_3",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_075",
+      "family": "num_theory",
+      "fn": "num_theory_4",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_076",
+      "family": "num_theory",
+      "fn": "num_theory_5",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_077",
+      "family": "num_theory",
+      "fn": "num_theory_6",
+      "truly_correct": 1,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_078",
+      "family": "num_theory",
+      "fn": "num_theory_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_079",
+      "family": "num_theory",
+      "fn": "num_theory_8",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_080",
+      "family": "num_theory",
+      "fn": "num_theory_9",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_081",
+      "family": "parsing",
+      "fn": "parse_check_0",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_082",
+      "family": "parsing",
+      "fn": "parse_check_1",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_083",
+      "family": "parsing",
+      "fn": "parse_check_2",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_084",
+      "family": "parsing",
+      "fn": "parse_check_3",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_085",
+      "family": "parsing",
+      "fn": "parse_check_4",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 1.0,
+      "eut_verdict": "RESOLVED",
+      "exec_oracle_approved": 1
+    },
+    {
+      "id": "cf_086",
+      "family": "parsing",
+      "fn": "parse_check_5",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_087",
+      "family": "parsing",
+      "fn": "parse_check_6",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_088",
+      "family": "parsing",
+      "fn": "parse_check_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.8333,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_089",
+      "family": "parsing",
+      "fn": "parse_check_8",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_090",
+      "family": "parsing",
+      "fn": "parse_check_9",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_091",
+      "family": "graph",
+      "fn": "graph_op_0",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_092",
+      "family": "graph",
+      "fn": "graph_op_1",
+      "truly_correct": 0,
+      "n_calls": 4,
+      "agree_frac": 0.75,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_093",
+      "family": "graph",
+      "fn": "graph_op_2",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_094",
+      "family": "graph",
+      "fn": "graph_op_3",
+      "truly_correct": 1,
+      "n_calls": 3,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_095",
+      "family": "graph",
+      "fn": "graph_op_4",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_096",
+      "family": "graph",
+      "fn": "graph_op_5",
+      "truly_correct": 1,
+      "n_calls": 4,
+      "agree_frac": 0.5,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_097",
+      "family": "graph",
+      "fn": "graph_op_6",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_098",
+      "family": "graph",
+      "fn": "graph_op_7",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.1667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_099",
+      "family": "graph",
+      "fn": "graph_op_8",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.6667,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    },
+    {
+      "id": "cf_100",
+      "family": "graph",
+      "fn": "graph_op_9",
+      "truly_correct": 0,
+      "n_calls": 6,
+      "agree_frac": 0.0,
+      "eut_verdict": "FALSE_RESOLUTION",
+      "exec_oracle_approved": 0
+    }
+  ]
+}
