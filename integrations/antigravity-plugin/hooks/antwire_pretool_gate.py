@@ -1,12 +1,14 @@
-"""AntWire Layer-2 Deterministic PreToolUse Gate Hook for Google Antigravity.
+"""AntWire Deterministic PreToolUse Guardrail Hook for Google Antigravity.
 
-Runs OUTSIDE the model's trust boundary before `run_command` executes.
-Conforms strictly to Antigravity's protojson PreToolUse stdout contract:
-  - Emits ONLY valid camelCase JSON keys (`decision`, `reason`) and exits 0.
-  - Default mode (`ANTWIRE_GATE_MODE=ask`): escalates irreversible commands without a valid
-    AntWire receipt to `"force_ask"` so the user explicitly approves.
-  - Strict mode (`ANTWIRE_GATE_MODE=strict`): emits `"deny"` without a valid receipt.
-  - Benign commands pass immediately with `{"decision": "allow"}`.
+Runs deterministically before `run_command` executes and conforms strictly to
+Antigravity's protojson PreToolUse stdout contract (`decision`, `reason`, exit 0):
+  - Default mode (`ANTWIRE_GATE_MODE=ask`): prompts via `"force_ask"` on irreversible
+    commands so the user must confirm explicitly.
+  - Strict mode (`ANTWIRE_GATE_MODE=strict`): emits `"deny"` on irreversible commands.
+  - No unsigned file-receipt bypass is accepted (prevents self-approval).
+  - Honest scope: a same-OS-user hook is a deterministic guardrail against accidental
+    irreversible commands, NOT an adversarial OS isolation boundary against an agent
+    holding arbitrary shell write access under the same OS user.
 """
 from __future__ import annotations
 
@@ -19,13 +21,59 @@ import time
 from pathlib import Path
 from typing import Any
 
+# Allows optional git global options (e.g. `git -C repo`, `git -c k=v`) before subcommand
+_GIT_PREFIX = r"\bgit(?:\s+(?:-[Cc]\s+\S+|--git-dir(?:=\S+|\s+\S+)|--work-tree(?:=\S+|\s+\S+)|--no-pager))*\s+"
+
 IRREVERSIBLE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("git_force_push", re.compile(r"\bgit\s+push\b.*(?:--force\b|--force-with-lease\b|\s-f\b)", re.IGNORECASE)),
-    ("git_reset_hard", re.compile(r"\bgit\s+reset\s+--hard\b", re.IGNORECASE)),
-    ("sql_destructive", re.compile(r"\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA|VIEW)|TRUNCATE\s+TABLE)\b", re.IGNORECASE)),
-    ("package_publish", re.compile(r"\b(?:uv\s+publish|twine\s+upload|npm\s+publish|cargo\s+publish)\b", re.IGNORECASE)),
-    ("cloud_destructive", re.compile(r"\b(?:gcloud\s+projects\s+delete|terraform\s+destroy|kubectl\s+delete|gsutil\s+rm|gcloud\s+storage\s+rm)\b", re.IGNORECASE)),
-    ("fs_recursive_delete", re.compile(r"(?:\brm\s+-[a-z]*r[a-z]*f\b|\brm\s+-[a-z]*f[a-z]*r\b)", re.IGNORECASE)),
+    (
+        "git_force_or_delete_push",
+        re.compile(
+            _GIT_PREFIX
+            + r"push\b(?:"
+            + r".*(?:--force\b|--force-with-lease\b|--force-if-includes\b|--delete\b|(?:^|\s)-[A-Za-z]*[fD]\b)"
+            + r"|.*\s\+[^\s]+"
+            + r"|.*\s:[^\s]+"
+            + r")",
+            re.IGNORECASE,
+        ),
+    ),
+    ("git_reset_hard", re.compile(_GIT_PREFIX + r"reset\b.*--hard\b", re.IGNORECASE)),
+    (
+        "sql_destructive",
+        re.compile(
+            r"\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA|VIEW)|TRUNCATE\s+TABLE|DELETE\s+FROM)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "package_publish",
+        re.compile(r"\b(?:uv\s+publish|twine\s+upload|npm\s+publish|cargo\s+publish)\b", re.IGNORECASE),
+    ),
+    (
+        "cloud_destructive",
+        re.compile(
+            r"\b(?:gcloud\s+projects\s+delete|terraform\s+destroy|kubectl\s+delete|gsutil\s+rm|gcloud\s+storage\s+rm)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "fs_recursive_delete_posix",
+        re.compile(
+            r"\brm\b(?:"
+            + r".*(?:^|\s)-[a-zA-Z]*r[a-zA-Z]*f\b"
+            + r"|.*(?:^|\s)-[a-zA-Z]*f[a-zA-Z]*r\b"
+            + r"|(?=.*(?:^|\s)(?:-[a-zA-Z]*r\b|--recursive\b))(?=.*(?:^|\s)(?:-[a-zA-Z]*f\b|--force\b)).*"
+            + r")",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "fs_recursive_delete_powershell",
+        re.compile(
+            r"\b(?:Remove-Item|ri|del|rm|rmdir)\b(?=.*-Recurse\b)(?=.*-Force\b)",
+            re.IGNORECASE,
+        ),
+    ),
 )
 
 
@@ -46,21 +94,6 @@ def _append_audit(record: dict[str, Any]) -> None:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
     except OSError:
         pass
-
-
-def _has_valid_receipt(cmd: str) -> tuple[bool, str]:
-    cmd_hash = hashlib.sha256(cmd.strip().encode("utf-8")).hexdigest()
-    receipt_path = _data_dir() / "admitted_actions" / f"{cmd_hash}.json"
-    if not receipt_path.exists():
-        return False, cmd_hash
-    try:
-        data = json.loads(receipt_path.read_text(encoding="utf-8"))
-        exp = float(data.get("expires_at", 0.0))
-        if exp > time.time() and data.get("action") == "ACT_IRREVERSIBLE":
-            return True, cmd_hash
-    except (OSError, ValueError, TypeError):
-        pass
-    return False, cmd_hash
 
 
 def main() -> int:
@@ -90,22 +123,19 @@ def main() -> int:
         print(json.dumps({"decision": "allow"}))
         return 0
 
-    has_cert, cmd_hash = _has_valid_receipt(cmd)
+    cmd_hash = hashlib.sha256(cmd.strip().encode("utf-8")).hexdigest()
     mode = os.environ.get("ANTWIRE_GATE_MODE", "ask").strip().lower()
-    if has_cert:
-        decision = "allow"
-        reason = f"[AntWire Gate] Verified ACT_IRREVERSIBLE receipt ({cmd_hash[:12]}) matched for {matched_rule}."
-    elif mode == "strict":
+    if mode == "strict":
         decision = "deny"
         reason = (
-            f"[AntWire Gate] BLOCKED irreversible command ({matched_rule}): no valid AntWire "
-            f"ACT_IRREVERSIBLE certificate found for sha256={cmd_hash[:12]}."
+            f"[AntWire Gate] BLOCKED irreversible command ({matched_rule}, sha256={cmd_hash[:12]}) "
+            f"in strict mode."
         )
     else:
         decision = "force_ask"
         reason = (
-            f"[AntWire Gate] Irreversible command detected ({matched_rule}, sha256={cmd_hash[:12]}) "
-            f"without an AntWire ACT_IRREVERSIBLE certificate. Confirm explicitly to proceed."
+            f"[AntWire Gate] Irreversible command detected ({matched_rule}, sha256={cmd_hash[:12]}). "
+            f"Explicit user confirmation required."
         )
 
     _append_audit({

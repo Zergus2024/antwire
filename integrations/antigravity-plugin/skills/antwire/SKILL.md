@@ -15,7 +15,7 @@ Use this skill whenever the user is building a multi-agent workflow, auditing si
 
 - **Stagnating / oscillating retry loop?** Use `antwire_feedback_check` (or `FeedbackCatchGuard(hash_mode="ast")` in Python). Zero keys or crypto setup required. When it returns `EutState.HOLD` with `switch_family_recommended=True`, stop repeating the same approach and switch strategy or model family.
 - **Auditing a signed `trace.jsonl`?** Call `antwire_verify_trace` with `pubkey_hex` and (when available) `expected_head_sha256` to verify every Ed25519 signature, hash link, and detect trailing-`DENY` truncation.
-- **Validating an `AntPacket` or Policy DSL rule?** Call `antwire_inspect_packet` or `antwire_evaluate_policy`.
+- **Dry-running Policy DSL rules or inspecting a packet?** Call `antwire_evaluate_policy` (rule dry-run ONLY — never treat it as cryptographic authorization of a real action!) or `antwire_inspect_packet` (pin `ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX` on the server so self-minted Root CAs are rejected rather than flagged `UNPINNED_CALLER_SUPPLIED_ROOT`).
 - **Single trusted script calling one LLM + unit tests?** Do **not** force `AntBus` in-process — explain that cryptographic envelopes only create a real boundary across **separate processes, containers, or hosts** with isolated keys.
 
 ## 2. Integrating AntWire into User Code (`v0.1.2`)

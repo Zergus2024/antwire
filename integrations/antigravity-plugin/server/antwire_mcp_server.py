@@ -193,6 +193,7 @@ class AntWireMcpRuntime:
         engine = PolicyEngine.from_dsl(dsl_text)
         dec = engine.evaluate(action, context)
         result = {
+            "dry_run_only": True,
             "action": dec.action,
             "allowed": dec.allowed,
             "reason": dec.reason,
@@ -200,7 +201,8 @@ class AntWireMcpRuntime:
             "matched_forbids": list(dec.matched_forbids),
         }
         text = (
-            f"[AntWire Policy] action={dec.action} allowed={dec.allowed} reason={dec.reason} "
+            f"[AntWire Policy Dry-Run (rule evaluation only, NOT cryptographic authorization)] "
+            f"action={dec.action} allowed={dec.allowed} reason={dec.reason} "
             f"permits={len(dec.matched_permits)} forbids={len(dec.matched_forbids)}"
         )
         return {"content": [{"type": "text", "text": text}], "structuredContent": result}
@@ -224,25 +226,47 @@ class AntWireMcpRuntime:
         chain_err = ""
         policy_res = None
         ctx = None
+        pinned_root_hex = os.environ.get("ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX", "").strip().lower()
+        actual_root_hex = ""
+        root_pinned_ok: bool | None = None
 
         if identities_path or identities_json:
-            reg = AgentKeyRegistry.load_identities_json(Path(str(identities_path)) if identities_path else str(identities_json))
-            bus = AntBus(reg)
-            try:
-                bus.verify_attestation_chain(pkt)
-                chain_ok = True
-            except Exception as exc:
+            raw_ident = Path(str(identities_path)).read_text(encoding="utf-8") if identities_path else str(identities_json)
+            ident_dict = json.loads(raw_ident)
+            actual_root_hex = str(ident_dict.get("root_pubkey_hex", "")).strip().lower()
+            if pinned_root_hex:
+                root_pinned_ok = actual_root_hex == pinned_root_hex
+            else:
+                root_pinned_ok = False
+            if pinned_root_hex and not root_pinned_ok:
                 chain_ok = False
-                chain_err = f"{type(exc).__name__}: {exc}"
-            ctx = bus.build_policy_context(pkt)
-            dec = bus.policy.evaluate(action, ctx)
-            policy_res = {
-                "action": dec.action,
-                "allowed": dec.allowed,
-                "reason": dec.reason,
-                "matched_forbids": list(dec.matched_forbids),
-            }
+                chain_err = (
+                    f"UntrustedRootError: identities root_pubkey_hex {actual_root_hex[:16]}... "
+                    f"does not match server-pinned ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX {pinned_root_hex[:16]}..."
+                )
+            else:
+                reg = AgentKeyRegistry.load_identities_json(raw_ident)
+                bus = AntBus(reg)
+                try:
+                    bus.verify_attestation_chain(pkt)
+                    chain_ok = True
+                except Exception as exc:
+                    chain_ok = False
+                    chain_err = f"{type(exc).__name__}: {exc}"
+                ctx = bus.build_policy_context(pkt)
+                dec = bus.policy.evaluate(action, ctx)
+                policy_res = {
+                    "action": dec.action,
+                    "allowed": dec.allowed,
+                    "reason": dec.reason,
+                    "matched_forbids": list(dec.matched_forbids),
+                }
 
+        trust_label = (
+            "PINNED_ROOT_VERIFIED" if (pinned_root_hex and root_pinned_ok and chain_ok)
+            else ("PINNED_ROOT_MISMATCH" if (pinned_root_hex and root_pinned_ok is False)
+                  else "UNPINNED_CALLER_SUPPLIED_ROOT")
+        )
         summary = {
             "packet_id": pkt.packet_id,
             "producer_id": pkt.producer_id,
@@ -252,6 +276,9 @@ class AntWireMcpRuntime:
             "eut_state": pkt.eut_state.value,
             "attestation_count": len(pkt.attestations),
             "core_digest_sha256": pkt.core_digest_sha256(),
+            "root_trust": trust_label,
+            "root_pubkey_hex": actual_root_hex,
+            "root_pinned": bool(pinned_root_hex and root_pinned_ok),
             "chain_verified": chain_ok,
             "chain_error": chain_err,
             "policy_context": ctx,
@@ -259,7 +286,7 @@ class AntWireMcpRuntime:
         }
         text = (
             f"[AntPacket] id={pkt.packet_id} stage={pkt.stage.value} eut={pkt.eut_state.value} "
-            f"attestations={len(pkt.attestations)} chain_verified={chain_ok} "
+            f"attestations={len(pkt.attestations)} root_trust={trust_label} chain_verified={chain_ok} "
             f"policy={policy_res['allowed'] if policy_res else 'N/A'}"
         )
         return {"content": [{"type": "text", "text": text}], "structuredContent": summary}
@@ -341,8 +368,8 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "antwire_evaluate_policy",
-        "title": "Evaluate AntWire Policy DSL",
-        "description": "Evaluate an ADMIT or ACT_IRREVERSIBLE context against AntWire's total decidable Policy DSL (forbid overrides permit, fail-closed runtime type checking).",
+        "title": "Dry-Run AntWire Policy DSL",
+        "description": "Dry-run rule simulation for an ADMIT or ACT_IRREVERSIBLE context against AntWire's total decidable Policy DSL (forbid overrides permit, fail-closed runtime type checking). Evaluates rules only — does NOT authorize a real packet.",
         "inputSchema": {
             "type": "object",
             "required": ["action", "context"],

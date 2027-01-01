@@ -32,7 +32,7 @@ class TestAntigravityPlugin(unittest.TestCase):
         mcp_cfg = json.loads((PLUG / "mcp_config.json").read_text(encoding="utf-8"))
         self.assertIn("antwire-gateway", mcp_cfg["mcpServers"])
 
-    def test_pretool_gate_hook_allow_ask_deny_and_receipt(self) -> None:
+    def test_pretool_gate_hook_blocks_all_bypass_variants_and_no_unsigned_receipt(self) -> None:
         hook = PLUG / "hooks" / "antwire_pretool_gate.py"
         with tempfile.TemporaryDirectory() as td:
             env = {**os.environ, "PYTHONUTF8": "1", "PLUGIN_DATA": td}
@@ -47,25 +47,35 @@ class TestAntigravityPlugin(unittest.TestCase):
             self.assertEqual(r1.returncode, 0, r1.stderr)
             self.assertEqual(json.loads(r1.stdout)["decision"], "allow")
 
-            # 2. Irreversible command -> force_ask (default) and deny (strict)
+            # 2. All 7 Sonnet bypass variants MUST trigger force_ask (default) and deny (strict)
+            bypass_cmds = [
+                "git -C repo push --force",
+                "git push origin +main",
+                "git push origin --delete main",
+                "rm -r -f build",
+                "rm --recursive --force build",
+                "Remove-Item -Recurse -Force build",
+                "DELETE FROM users",
+            ]
+            for cmd in bypass_cmds:
+                ra = subprocess.run(
+                    [sys.executable, str(hook)],
+                    input=json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}}),
+                    capture_output=True, text=True, env=env,
+                )
+                self.assertEqual(ra.returncode, 0, ra.stderr)
+                self.assertEqual(json.loads(ra.stdout)["decision"], "force_ask", f"Missed ask on: {cmd}")
+
+                rs = subprocess.run(
+                    [sys.executable, str(hook)],
+                    input=json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}}),
+                    capture_output=True, text=True, env={**env, "ANTWIRE_GATE_MODE": "strict"},
+                )
+                self.assertEqual(rs.returncode, 0, rs.stderr)
+                self.assertEqual(json.loads(rs.stdout)["decision"], "deny", f"Missed deny on: {cmd}")
+
+            # 3. Unsigned receipt file in PLUGIN_DATA MUST NOT bypass strict mode!
             bad_cmd = "git push --force origin main"
-            r2 = subprocess.run(
-                [sys.executable, str(hook)],
-                input=json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": bad_cmd}}}),
-                capture_output=True, text=True, env=env,
-            )
-            self.assertEqual(r2.returncode, 0, r2.stderr)
-            self.assertEqual(json.loads(r2.stdout)["decision"], "force_ask")
-
-            r3 = subprocess.run(
-                [sys.executable, str(hook)],
-                input=json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": bad_cmd}}}),
-                capture_output=True, text=True, env={**env, "ANTWIRE_GATE_MODE": "strict"},
-            )
-            self.assertEqual(r3.returncode, 0, r3.stderr)
-            self.assertEqual(json.loads(r3.stdout)["decision"], "deny")
-
-            # 3. With valid admitted receipt -> allow even in strict mode
             h = hashlib.sha256(bad_cmd.encode("utf-8")).hexdigest()
             ad = Path(td) / "admitted_actions"
             ad.mkdir(parents=True, exist_ok=True)
@@ -79,7 +89,7 @@ class TestAntigravityPlugin(unittest.TestCase):
                 capture_output=True, text=True, env={**env, "ANTWIRE_GATE_MODE": "strict"},
             )
             self.assertEqual(r4.returncode, 0, r4.stderr)
-            self.assertEqual(json.loads(r4.stdout)["decision"], "allow")
+            self.assertEqual(json.loads(r4.stdout)["decision"], "deny")
 
     def test_mcp_server_tools_and_mcp_app_resource(self) -> None:
         from antwire import (
@@ -143,6 +153,33 @@ class TestAntigravityPlugin(unittest.TestCase):
             self.assertTrue(tv["head_anchored"])
             self.assertEqual(tv["span_count"], 1)
             self.assertIn("trace_view", resps[9]["result"]["structuredContent"])
+            self.assertTrue(resps[7]["result"]["structuredContent"]["dry_run_only"])
+
+            # 4. Self-minted Root CA MUST be rejected when ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX is pinned!
+            pkt_file = Path(td) / "p4.json"
+            id_file = Path(td) / "ident.json"
+            pkt_file.write_text(p4.to_json(), encoding="utf-8")
+            id_file.write_text(reg.export_identities_json(), encoding="utf-8")
+            req_pin = json.dumps({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "antwire_inspect_packet", "arguments": {"packet_path": str(pkt_file), "identities_path": str(id_file)}}}) + "\n"
+            p_bad = subprocess.run(
+                [sys.executable, str(srv), "--data-dir", td],
+                input=req_pin, capture_output=True, text=True,
+                env={**os.environ, "ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX": "11" * 32},
+            )
+            self.assertEqual(p_bad.returncode, 0, p_bad.stderr)
+            sc_bad = json.loads(p_bad.stdout.strip())["result"]["structuredContent"]
+            self.assertFalse(sc_bad["chain_verified"])
+            self.assertEqual(sc_bad["root_trust"], "PINNED_ROOT_MISMATCH")
+
+            # And accepted when pinned to the matching Root CA pubkey
+            p_ok = subprocess.run(
+                [sys.executable, str(srv), "--data-dir", td],
+                input=req_pin, capture_output=True, text=True,
+                env={**os.environ, "ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX": root.public_hex()},
+            )
+            sc_ok = json.loads(p_ok.stdout.strip())["result"]["structuredContent"]
+            self.assertTrue(sc_ok["chain_verified"])
+            self.assertEqual(sc_ok["root_trust"], "PINNED_ROOT_VERIFIED")
 
 
 if __name__ == "__main__":
