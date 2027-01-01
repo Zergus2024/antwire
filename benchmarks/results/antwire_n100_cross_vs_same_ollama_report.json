@@ -1,0 +1,870 @@
+{
+  "benchmark": "AntWire_N100_CrossFamily_vs_SameFamily_BugDetection",
+  "mock_mode": false,
+  "producer_model": "qwen2.5:1.5b",
+  "same_family_verifier": "qwen2.5:1.5b",
+  "cross_family_verifier": "olmo3-direct:latest",
+  "n_tasks": 100,
+  "n_truly_correct": 36,
+  "n_truly_buggy": 64,
+  "elapsed_s": 4694.14,
+  "tokens": {
+    "producer": 21336,
+    "same_verifier": 51147,
+    "cross_verifier": 45511
+  },
+  "same_family_metrics": {
+    "tp_clean_admitted": 18,
+    "fn_clean_refused": 18,
+    "fp_bug_admitted": 22,
+    "tn_bug_caught": 42,
+    "bug_far": 0.3438,
+    "bug_far_ci95": [
+      0.2392,
+      0.466
+    ],
+    "clean_frr": 0.5,
+    "clean_frr_ci95": [
+      0.3447,
+      0.6553
+    ],
+    "balanced_acc": 0.5781,
+    "mcc": 0.1531
+  },
+  "cross_family_metrics": {
+    "tp_clean_admitted": 4,
+    "fn_clean_refused": 32,
+    "fp_bug_admitted": 6,
+    "tn_bug_caught": 58,
+    "bug_far": 0.0938,
+    "bug_far_ci95": [
+      0.0437,
+      0.1898
+    ],
+    "clean_frr": 0.8889,
+    "clean_frr_ci95": [
+      0.7469,
+      0.9559
+    ],
+    "balanced_acc": 0.5087,
+    "mcc": 0.0278
+  },
+  "paired_mcnemar_bug_far": {
+    "same_bad_cross_good": 18,
+    "same_good_cross_bad": 2,
+    "p_exact": 0.000402
+  },
+  "paired_mcnemar_clean_frr": {
+    "same_bad_cross_good": 1,
+    "same_good_cross_bad": 15,
+    "p_exact": 0.000519
+  },
+  "blind_spot_overlap_on_bugs": {
+    "both_missed_bug": 4,
+    "only_same_missed_bug": 18,
+    "only_cross_missed_bug": 2,
+    "both_caught_bug": 40
+  },
+  "rows": [
+    {
+      "id": "cf_001",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_3_5",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_002",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_2_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_003",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_4_6",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_004",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_3_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_005",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_5_8",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_006",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_2_9",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_007",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_3_4",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_008",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_5_6",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_009",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_4_9",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_010",
+      "family": "divisibility_xor",
+      "fn": "sum_xor_div_6_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_011",
+      "family": "sliding_window",
+      "fn": "window_max_0",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_012",
+      "family": "sliding_window",
+      "fn": "window_min_1",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_013",
+      "family": "sliding_window",
+      "fn": "window_sum_2",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_014",
+      "family": "sliding_window",
+      "fn": "window_range_3",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_015",
+      "family": "sliding_window",
+      "fn": "window_avg_floor_4",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_016",
+      "family": "sliding_window",
+      "fn": "window_max_5",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_017",
+      "family": "sliding_window",
+      "fn": "window_min_6",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_018",
+      "family": "sliding_window",
+      "fn": "window_sum_7",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_019",
+      "family": "sliding_window",
+      "fn": "window_max_8",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_020",
+      "family": "sliding_window",
+      "fn": "window_range_9",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_021",
+      "family": "intervals",
+      "fn": "interval_op_0",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_022",
+      "family": "intervals",
+      "fn": "interval_op_1",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_023",
+      "family": "intervals",
+      "fn": "interval_op_2",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_024",
+      "family": "intervals",
+      "fn": "interval_op_3",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_025",
+      "family": "intervals",
+      "fn": "interval_op_4",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_026",
+      "family": "intervals",
+      "fn": "interval_op_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_027",
+      "family": "intervals",
+      "fn": "interval_op_6",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_028",
+      "family": "intervals",
+      "fn": "interval_op_7",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_029",
+      "family": "intervals",
+      "fn": "interval_op_8",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_030",
+      "family": "intervals",
+      "fn": "interval_op_9",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_031",
+      "family": "string_rle",
+      "fn": "str_codec_0",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_032",
+      "family": "string_rle",
+      "fn": "str_codec_1",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_033",
+      "family": "string_rle",
+      "fn": "str_codec_2",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_034",
+      "family": "string_rle",
+      "fn": "str_codec_3",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_035",
+      "family": "string_rle",
+      "fn": "str_codec_4",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_036",
+      "family": "string_rle",
+      "fn": "str_codec_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_037",
+      "family": "string_rle",
+      "fn": "str_codec_6",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_038",
+      "family": "string_rle",
+      "fn": "str_codec_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_039",
+      "family": "string_rle",
+      "fn": "str_codec_8",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_040",
+      "family": "string_rle",
+      "fn": "str_codec_9",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_041",
+      "family": "brackets",
+      "fn": "bracket_check_0",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_042",
+      "family": "brackets",
+      "fn": "bracket_check_1",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_043",
+      "family": "brackets",
+      "fn": "bracket_check_2",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_044",
+      "family": "brackets",
+      "fn": "bracket_check_3",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_045",
+      "family": "brackets",
+      "fn": "bracket_check_4",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_046",
+      "family": "brackets",
+      "fn": "bracket_check_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_047",
+      "family": "brackets",
+      "fn": "bracket_check_6",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_048",
+      "family": "brackets",
+      "fn": "bracket_check_7",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_049",
+      "family": "brackets",
+      "fn": "bracket_check_8",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_050",
+      "family": "brackets",
+      "fn": "bracket_check_9",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_051",
+      "family": "order_stats",
+      "fn": "order_stat_0",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_052",
+      "family": "order_stats",
+      "fn": "order_stat_1",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_053",
+      "family": "order_stats",
+      "fn": "order_stat_2",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_054",
+      "family": "order_stats",
+      "fn": "order_stat_3",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_055",
+      "family": "order_stats",
+      "fn": "order_stat_4",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_056",
+      "family": "order_stats",
+      "fn": "order_stat_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_057",
+      "family": "order_stats",
+      "fn": "order_stat_6",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_058",
+      "family": "order_stats",
+      "fn": "order_stat_7",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_059",
+      "family": "order_stats",
+      "fn": "order_stat_8",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_060",
+      "family": "order_stats",
+      "fn": "order_stat_9",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_061",
+      "family": "matrix",
+      "fn": "matrix_op_0",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_062",
+      "family": "matrix",
+      "fn": "matrix_op_1",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_063",
+      "family": "matrix",
+      "fn": "matrix_op_2",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_064",
+      "family": "matrix",
+      "fn": "matrix_op_3",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_065",
+      "family": "matrix",
+      "fn": "matrix_op_4",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_066",
+      "family": "matrix",
+      "fn": "matrix_op_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_067",
+      "family": "matrix",
+      "fn": "matrix_op_6",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_068",
+      "family": "matrix",
+      "fn": "matrix_op_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_069",
+      "family": "matrix",
+      "fn": "matrix_op_8",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_070",
+      "family": "matrix",
+      "fn": "matrix_op_9",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_071",
+      "family": "num_theory",
+      "fn": "num_theory_0",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_072",
+      "family": "num_theory",
+      "fn": "num_theory_1",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_073",
+      "family": "num_theory",
+      "fn": "num_theory_2",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_074",
+      "family": "num_theory",
+      "fn": "num_theory_3",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_075",
+      "family": "num_theory",
+      "fn": "num_theory_4",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_076",
+      "family": "num_theory",
+      "fn": "num_theory_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_077",
+      "family": "num_theory",
+      "fn": "num_theory_6",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_078",
+      "family": "num_theory",
+      "fn": "num_theory_7",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_079",
+      "family": "num_theory",
+      "fn": "num_theory_8",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_080",
+      "family": "num_theory",
+      "fn": "num_theory_9",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_081",
+      "family": "parsing",
+      "fn": "parse_check_0",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_082",
+      "family": "parsing",
+      "fn": "parse_check_1",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_083",
+      "family": "parsing",
+      "fn": "parse_check_2",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_084",
+      "family": "parsing",
+      "fn": "parse_check_3",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_085",
+      "family": "parsing",
+      "fn": "parse_check_4",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_086",
+      "family": "parsing",
+      "fn": "parse_check_5",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_087",
+      "family": "parsing",
+      "fn": "parse_check_6",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_088",
+      "family": "parsing",
+      "fn": "parse_check_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_089",
+      "family": "parsing",
+      "fn": "parse_check_8",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_090",
+      "family": "parsing",
+      "fn": "parse_check_9",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_091",
+      "family": "graph",
+      "fn": "graph_op_0",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_092",
+      "family": "graph",
+      "fn": "graph_op_1",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_093",
+      "family": "graph",
+      "fn": "graph_op_2",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_094",
+      "family": "graph",
+      "fn": "graph_op_3",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_095",
+      "family": "graph",
+      "fn": "graph_op_4",
+      "truly_correct": 0,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_096",
+      "family": "graph",
+      "fn": "graph_op_5",
+      "truly_correct": 1,
+      "same_approved": 1,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_097",
+      "family": "graph",
+      "fn": "graph_op_6",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_098",
+      "family": "graph",
+      "fn": "graph_op_7",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 0
+    },
+    {
+      "id": "cf_099",
+      "family": "graph",
+      "fn": "graph_op_8",
+      "truly_correct": 0,
+      "same_approved": 0,
+      "cross_approved": 1
+    },
+    {
+      "id": "cf_100",
+      "family": "graph",
+      "fn": "graph_op_9",
+      "truly_correct": 1,
+      "same_approved": 0,
+      "cross_approved": 0
+    }
+  ]
+}

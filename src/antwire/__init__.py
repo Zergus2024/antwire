@@ -1,5 +1,5 @@
-"""AntWire v0.1.1 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
-__version__ = "0.1.1"
+"""AntWire v0.1.2 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
+__version__ = "0.1.2"
 
 from .bus import (
     AntBus,

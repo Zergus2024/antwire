@@ -1,6 +1,6 @@
-"""Programmatic claim verifier for AntWire v0.1.1 README & benchmark reports.
+"""Programmatic claim verifier for AntWire v0.1.2 README & benchmark reports.
 
-Reads the 9 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 10 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -143,6 +143,18 @@ def main() -> int:
     assert_eq("r9.esc_r3_far", r9["part2_3round_adaptive_persuasion"]["r3_cumulative_far"], 8)
     assert_eq("r9.esc_aw_far", r9["part2_3round_adaptive_persuasion"]["antwire_far"], 0)
     assert_eq("r9.esc_mcnemar_p", r9["part2_3round_adaptive_persuasion"]["mcnemar_AntWire_vs_R3"]["p_exact"], 0.007812)
+
+    # 10. Live N=100 Cross-Family vs Same-Family Static Bug-Detection Study
+    r10 = _load("antwire_n100_cross_vs_same_ollama_report.json")
+    assert_eq("r10.mock_mode", r10["mock_mode"], False)
+    assert_eq("r10.n_tasks", r10["n_tasks"], 100)
+    assert_eq("r10.n_buggy", r10["n_truly_buggy"], 64)
+    assert_eq("r10.n_clean", r10["n_truly_correct"], 36)
+    assert_eq("r10.same_bug_far", r10["same_family_metrics"]["bug_far"], 0.3438)
+    assert_eq("r10.cross_bug_far", r10["cross_family_metrics"]["bug_far"], 0.0938)
+    assert_eq("r10.same_clean_frr", r10["same_family_metrics"]["clean_frr"], 0.5)
+    assert_eq("r10.cross_clean_frr", r10["cross_family_metrics"]["clean_frr"], 0.8889)
+    assert_eq("r10.mcnemar_bug_p", r10["paired_mcnemar_bug_far"]["p_exact"], 0.000402)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
