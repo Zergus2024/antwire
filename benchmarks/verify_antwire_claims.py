@@ -1,6 +1,6 @@
 """Programmatic claim verifier for AntWire v0.1.2 README & benchmark reports.
 
-Reads the 11 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 12 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -166,6 +166,18 @@ def main() -> int:
     assert_eq("r11.clean_frr", r11["exec_oracle_metrics"]["clean_frr"], 0.359)
     assert_eq("r11.balanced_acc", r11["exec_oracle_metrics"]["balanced_acc"], 0.7713)
     assert_eq("r11.mcc", r11["exec_oracle_metrics"]["mcc"], 0.5723)
+
+    # 12. Live N=100 Arm 4 Executable Same-Family Differential Oracle (2x2 Factorial COMPLETE!)
+    r12 = _load("antwire_n100_exec_same_oracle_ollama_report.json")
+    assert_eq("r12.mock_mode", r12["mock_mode"], False)
+    assert_eq("r12.n_tasks", r12["n_tasks"], 100)
+    assert_eq("r12.n_buggy", r12["n_truly_buggy"], 61)
+    assert_eq("r12.n_clean", r12["n_truly_correct"], 39)
+    assert_eq("r12.hold_count", r12["exec_oracle_metrics"]["hold_count"], 33)
+    assert_eq("r12.bug_far", r12["exec_oracle_metrics"]["bug_far"], 0.1967)
+    assert_eq("r12.clean_frr", r12["exec_oracle_metrics"]["clean_frr"], 0.6667)
+    assert_eq("r12.balanced_acc", r12["exec_oracle_metrics"]["balanced_acc"], 0.5683)
+    assert_eq("r12.mcc", r12["exec_oracle_metrics"]["mcc"], 0.1539)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
