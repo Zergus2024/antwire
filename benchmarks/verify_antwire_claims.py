@@ -266,6 +266,25 @@ def main() -> int:
     assert_eq("r17.oss_c_solved", m_oss["arm_c_antwire_tiered_to_sonnet5"]["solved"], 15)
     assert_eq("r17.oss_c_usd_save_d", m_oss["arm_c_antwire_tiered_to_sonnet5"]["usd_savings_vs_arm_d_frontier_pct"], 85.62)
 
+    # 18. Live N=200 Arm 8 Equal-Compute 2-of-2 Same-Family vs Cross-Family Quorum Control
+    r18 = _load("antwire_n100_same_vs_cross_quorum_control_report.json")
+    assert_eq("r18.mock_mode", r18["mock_mode"], False)
+    d18_o = r18["direction_olmo7b_producer"]
+    assert_eq("r18.olmo.sameQ_far", d18_o["same_quorum_2of2_metrics"]["bug_far"], 0.1765)
+    assert_eq("r18.olmo.crossQ_far", d18_o["cross_quorum_2of2_metrics"]["bug_far"], 0.0)
+    assert_eq("r18.olmo.sameQ_mcc", d18_o["same_quorum_2of2_metrics"]["mcc"], 0.5868)
+    assert_eq("r18.olmo.crossQ_mcc", d18_o["cross_quorum_2of2_metrics"]["mcc"], 0.6624)
+    assert_eq("r18.olmo.mcnemar_far_p", d18_o["paired_mcnemar_cross_quorum_vs_same_quorum"]["bug_far"]["p_exact"], 0.03125)
+    d18_q = r18["direction_qwen7b_producer"]
+    assert_eq("r18.qwen.sameQ_far", d18_q["same_quorum_2of2_metrics"]["bug_far"], 0.2857)
+    assert_eq("r18.qwen.crossQ_far", d18_q["cross_quorum_2of2_metrics"]["bug_far"], 0.2857)
+    assert_eq("r18.qwen.mcnemar_far_p", d18_q["paired_mcnemar_cross_quorum_vs_same_quorum"]["bug_far"]["p_exact"], 1.0)
+    p18 = r18["pooled_n200_symmetric"]
+    assert_eq("r18.pooled.n", p18["n_tasks"], 200)
+    assert_eq("r18.pooled.sameQ_far", p18["same_quorum_2of2_metrics"]["bug_far"], 0.2182)
+    assert_eq("r18.pooled.crossQ_far", p18["cross_quorum_2of2_metrics"]["bug_far"], 0.1091)
+    assert_eq("r18.pooled.mcnemar_far_p", p18["paired_mcnemar_cross_quorum_vs_same_quorum"]["bug_far"]["p_exact"], 0.145996)
+
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
 
