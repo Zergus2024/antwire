@@ -353,6 +353,70 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
             ns: dict = {}
             exec(compile(code, f"USAGE.md#block{idx + 1}", "exec"), ns, ns)
 
+    def test_aw06_policy_dsl_runtime_type_mismatch_fails_closed(self) -> None:
+        """AW-06: bool/int/str runtime type mismatch in ctx MUST fail closed (never satisfy `permit ... !=`)."""
+        eng = PolicyEngine.from_dsl('permit ADMIT when expired != true and stage == "ORTHOGONALLY_VERIFIED";')
+        # Valid context allows
+        self.assertTrue(eng.evaluate("ADMIT", {"expired": False, "stage": "ORTHOGONALLY_VERIFIED"}).allowed)
+        # Type-mismatched bool field (`expired=1` or `"false"`) MUST fail closed even with `!=`!
+        dec_int = eng.evaluate("ADMIT", {"expired": 1, "stage": "ORTHOGONALLY_VERIFIED"})
+        self.assertFalse(dec_int.allowed)
+        self.assertIn("invalid_context_type:expired", dec_int.reason)
+        dec_str = eng.evaluate("ADMIT", {"expired": "false", "stage": "ORTHOGONALLY_VERIFIED"})
+        self.assertFalse(dec_str.allowed)
+        # Standalone PolicyClause.matches must also return False on type mismatch
+        self.assertFalse(eng.rules[0].clauses[0].matches({"expired": 1}))
+
+    def test_aw09_attestation_timestamp_bounds_and_monotonicity(self) -> None:
+        """AW-09: Backdated, non-monotonic, or post-TTL/future attestation timestamps must be rejected."""
+        bus = AntBus(self.reg)
+        t0 = 1_700_000_000.0
+        p1 = bus.create_packet("aw09-1", self.prod, "cons", {"x": 1}, ttl_seconds=300.0, now=t0)
+        p2 = bus.sanitize(p1, self.san, now=t0 + 5.0)
+        cert = EvidenceCertificate("oracle", "v1", "a" * 64, source_ids=("s:v",))
+        # Compromised verifier crafts a backdated signed attestation (< created_at / sanitizer ts)
+        att_back = bus._sign_attestation(p2, self.vb, StageName.ORTHOGONALLY_VERIFIED, EutState.RESOLVED, evidence=cert, now=t0 - 100.0)
+        p3_bad = replace(p2, stage=StageName.ORTHOGONALLY_VERIFIED, eut_state=EutState.RESOLVED, attestations=p2.attestations + (att_back,))
+        with self.assertRaises(VerificationError):
+            bus.verify_attestation_chain(p3_bad, now=t0 + 10.0)
+        # Compromised verifier crafts an attestation beyond packet TTL (+600s > 300s TTL)
+        att_post = bus._sign_attestation(p2, self.vb, StageName.ORTHOGONALLY_VERIFIED, EutState.RESOLVED, evidence=cert, now=t0 + 600.0)
+        p3_post_ttl = replace(p2, stage=StageName.ORTHOGONALLY_VERIFIED, eut_state=EutState.RESOLVED, attestations=p2.attestations + (att_post,))
+        with self.assertRaises(VerificationError):
+            bus.verify_attestation_chain(p3_post_ttl, now=t0 + 610.0)
+        # Future-dated attestation (within TTL, but > now + skew) fails closed via PolicyDeniedError
+        p3_fut = bus.verify(p2, self.vb, EutState.RESOLVED, cert, now=t0 + 120.0)
+        with self.assertRaises(PolicyDeniedError):
+            bus.admit(p3_fut, self.gate, now=t0 + 10.0)
+
+    def test_aw03_and_production_bus_profile(self) -> None:
+        """AW-02/03/08: AntBus.production() enforces persistent SQLite + signed ledger, and rolls back claim on sign failure."""
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "prod_replay.db"
+            pbus = AntBus.production(self.reg, db, ledger_signer=self.gate)
+            try:
+                p1 = pbus.create_packet("aw03-1", self.prod, "cons", {"x": 1}, producer_source_ids=("s:p",))
+                p2 = pbus.sanitize(p1, self.san)
+                cert = EvidenceCertificate("oracle", "v1", "b" * 64, source_ids=("s:v",))
+                p3 = pbus.verify(p2, self.vb, EutState.RESOLVED, cert)
+
+                # Simulate transient signing failure after try_claim -> claim must be released!
+                orig_sign = pbus._sign_attestation
+                def _boom(*a, **kw):
+                    raise RuntimeError("HSM timeout")
+                pbus._sign_attestation = _boom  # type: ignore[method-assign]
+                with self.assertRaises(RuntimeError):
+                    pbus.admit(p3, self.gate)
+                self.assertFalse(pbus.replay_store.contains("aw03-1"))
+
+                # Retry after HSM recovers succeeds and ledger verifies with mandatory Ed25519 signatures!
+                pbus._sign_attestation = orig_sign  # type: ignore[method-assign]
+                p4 = pbus.admit(p3, self.gate)
+                self.assertEqual(p4.stage, StageName.ADMITTED)
+                self.assertTrue(pbus.ledger.verify_chain(self.reg))
+            finally:
+                pbus.replay_store.close()  # type: ignore[attr-defined]
+
 
 if __name__ == "__main__":
     unittest.main()

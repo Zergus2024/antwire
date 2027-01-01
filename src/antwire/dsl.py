@@ -105,9 +105,14 @@ class PolicyClause:
             return False
         lhs = ctx[self.field]
         rhs = self.value
-        # Reject Python's `0 == False` / `1 == True` type coercion trap (fail-closed!)
+        # Strict runtime type discipline (AW-06): never coerce bool/int or match `!=` on type mismatch!
         if isinstance(lhs, bool) != isinstance(rhs, bool):
-            return self.op == "!="
+            return False
+        if isinstance(rhs, str) and not isinstance(lhs, str):
+            return False
+        if isinstance(rhs, (int, float)) and not isinstance(rhs, bool):
+            if isinstance(lhs, bool) or not isinstance(lhs, (int, float)):
+                return False
         if self.op == "==":
             return lhs == rhs
         if self.op == "!=":
@@ -194,6 +199,17 @@ class PolicyEngine:
     def evaluate(self, action: str, ctx: dict[str, Any]) -> PolicyDecision:
         if action not in _VALID_ACTIONS:
             raise ValueError(f"Unknown action: {action!r}")
+        # Strict runtime context schema validation (AW-06): any type mismatch fails closed immediately.
+        for field, expected_t in POLICY_FIELD_TYPES.items():
+            if field not in ctx:
+                continue
+            val = ctx[field]
+            if expected_t is bool and not isinstance(val, bool):
+                return PolicyDecision(False, action, (), (), f"invalid_context_type:{field}:expected_bool")
+            if expected_t is int and (isinstance(val, bool) or not isinstance(val, (int, float))):
+                return PolicyDecision(False, action, (), (), f"invalid_context_type:{field}:expected_numeric")
+            if expected_t is str and not isinstance(val, str):
+                return PolicyDecision(False, action, (), (), f"invalid_context_type:{field}:expected_str")
         permits: list[str] = []
         forbids: list[str] = []
         for r in self.rules:

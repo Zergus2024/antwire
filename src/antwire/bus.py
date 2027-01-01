@@ -60,6 +60,7 @@ class ReplayStore(Protocol):
 
     def contains(self, packet_id: str) -> bool: ...
     def try_claim(self, packet_id: str, admitted_at: float) -> bool: ...
+    def release(self, packet_id: str) -> None: ...
     def record(self, packet_id: str, admitted_at: float) -> None: ...
     def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None: ...
     def has_dissent(self, packet_id: str) -> bool: ...
@@ -83,6 +84,10 @@ class InMemoryReplayStore:
                 return False
             self._seen.add(packet_id)
             return True
+
+    def release(self, packet_id: str) -> None:
+        with self._lock:
+            self._seen.discard(packet_id)
 
     def record(self, packet_id: str, admitted_at: float) -> None:
         with self._lock:
@@ -145,6 +150,17 @@ class SqliteReplayStore:
 
     def record(self, packet_id: str, admitted_at: float) -> None:
         self.try_claim(packet_id, admitted_at)
+
+    def release(self, packet_id: str) -> None:
+        """Releases an uncommitted claim if Gate signing or ledger commit fails (AW-03 rollback)."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute("DELETE FROM admitted_packets WHERE packet_id = ?", (packet_id,))
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
     def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None:
         with self._lock:
@@ -281,6 +297,29 @@ class AntBus:
         self.max_clock_skew_seconds = float(max_clock_skew_seconds)
         self.max_ttl_seconds = float(max_ttl_seconds)
 
+    @classmethod
+    def production(
+        cls,
+        registry: AgentKeyRegistry,
+        db_path: str | Path,
+        ledger_signer: EnclaveKeyPair,
+        *,
+        policy: PolicyEngine | None = None,
+        sanitizer_fn: Callable[[dict[str, Any]], dict[str, Any]] = default_payload_sanitizer,
+        max_clock_skew_seconds: float = MAX_CLOCK_SKEW_SECONDS,
+        max_ttl_seconds: float = MAX_TTL_SECONDS,
+    ) -> "AntBus":
+        """Production security profile enforcing persistent `SqliteReplayStore` AND Ed25519-signed `SignedHashChainLedger`."""
+        return cls(
+            registry=registry,
+            policy=policy,
+            sanitizer_fn=sanitizer_fn,
+            ledger=SignedHashChainLedger(signer=ledger_signer),
+            replay_store=SqliteReplayStore(db_path),
+            max_clock_skew_seconds=max_clock_skew_seconds,
+            max_ttl_seconds=max_ttl_seconds,
+        )
+
     def _require_registered_role(self, signer: EnclaveKeyPair, stage: StageName) -> None:
         expected_role = REQUIRED_ROLE_FOR_STAGE[stage]
         ident = self.registry.get(signer.agent_id)
@@ -333,8 +372,8 @@ class AntBus:
             evidence=draft.evidence,
         )
 
-    def verify_attestation_chain(self, packet: AntPacket[Any]) -> None:
-        """Verifies Root-CA producer identity/family binding, every Ed25519 signature, stage monotonicity, and chain link."""
+    def verify_attestation_chain(self, packet: AntPacket[Any], now: float | None = None) -> None:
+        """Verifies Root-CA producer identity/family binding, every Ed25519 signature, stage/timestamp monotonicity, and chain link."""
         if not packet.attestations:
             raise VerificationError("Packet has no cryptographic attestations.")
         first = packet.attestations[0]
@@ -360,6 +399,8 @@ class AntBus:
         expected_prev = "0" * 64
         core_digest = packet.core_digest_sha256()
         prev_rank = -1
+        prev_ts: float | None = None
+        ts_now = time.time() if now is None else now
         seen_stages: set[StageName] = set()
         for idx, att in enumerate(packet.attestations):
             ident = self.registry.get(att.signer_id)
@@ -373,6 +414,18 @@ class AntBus:
             rank = _STAGE_RANK[att.stage]
             if rank < prev_rank:
                 raise VerificationError(f"Non-monotonic stage transition at attestation #{idx}: {att.stage.value}")
+            if att.timestamp < packet.created_at - self.max_clock_skew_seconds:
+                raise VerificationError(
+                    f"Backdated attestation timestamp at index {idx}: {att.timestamp} < packet.created_at {packet.created_at}"
+                )
+            if prev_ts is not None and att.timestamp < prev_ts - self.max_clock_skew_seconds:
+                raise VerificationError(
+                    f"Non-monotonic attestation timestamp at index {idx}: {att.timestamp} < prev {prev_ts}"
+                )
+            if att.timestamp > packet.created_at + packet.ttl_seconds + self.max_clock_skew_seconds:
+                raise VerificationError(
+                    f"Attestation timestamp at index {idx} exceeds packet TTL window: {att.timestamp}"
+                )
             if att.stage == StageName.ORTHOGONALLY_VERIFIED and StageName.SANITIZED not in seen_stages:
                 raise VerificationError(f"Stage-skip violation at attestation #{idx}: SANITIZED stage was skipped.")
             if att.stage == StageName.ADMITTED and (
@@ -389,6 +442,7 @@ class AntBus:
                 raise VerificationError(f"Invalid Ed25519 signature at attestation #{idx} ({att.signer_id})")
             expected_prev = att.digest_sha256()
             prev_rank = rank
+            prev_ts = att.timestamp
             seen_stages.add(att.stage)
 
         last = packet.attestations[-1]
@@ -397,7 +451,9 @@ class AntBus:
 
     def build_policy_context(self, packet: AntPacket[Any], now: float | None = None) -> dict[str, Any]:
         ts_now = time.time() if now is None else now
-        future_dated = packet.created_at > (ts_now + self.max_clock_skew_seconds)
+        future_dated = (packet.created_at > (ts_now + self.max_clock_skew_seconds)) or any(
+            a.timestamp > (ts_now + self.max_clock_skew_seconds) for a in packet.attestations
+        )
         invalid_ttl = packet.ttl_seconds <= 0 or packet.ttl_seconds > self.max_ttl_seconds
         expired = future_dated or invalid_ttl or (ts_now > (packet.created_at + packet.ttl_seconds))
         any_revoked = self.registry.is_revoked(packet.producer_id) or any(
@@ -493,7 +549,7 @@ class AntBus:
         sanitizer: EnclaveKeyPair,
         now: float | None = None,
     ) -> AntPacket[Sanitized]:
-        self.verify_attestation_chain(packet)
+        self.verify_attestation_chain(packet, now=now)
         self._require_registered_role(sanitizer, StageName.SANITIZED)
         dec = self.policy.evaluate("SANITIZE", self.build_policy_context(packet, now=now))
         if not dec.allowed:
@@ -529,7 +585,7 @@ class AntBus:
     ) -> AntPacket[OrthogonallyVerified]:
         if not isinstance(evidence, EvidenceCertificate):
             raise VerificationError("A structured EvidenceCertificate is mandatory for verify().")
-        self.verify_attestation_chain(packet)
+        self.verify_attestation_chain(packet, now=now)
         self._require_registered_role(verifier, StageName.ORTHOGONALLY_VERIFIED)
         if packet.stage == StageName.SANITIZED:
             dec = self.policy.evaluate("VERIFY", self.build_policy_context(packet, now=now))
@@ -606,7 +662,7 @@ class AntBus:
             self.ledger.append("admit_denied_replay", {"packet_id": packet.packet_id})
             raise PolicyDeniedError(f"Replay detected: packet_id {packet.packet_id!r} was already admitted.")
 
-        self.verify_attestation_chain(packet)
+        self.verify_attestation_chain(packet, now=now)
         self._require_registered_role(gate_signer, StageName.ADMITTED)
         ctx = self.build_policy_context(packet, now=now)
         dec: PolicyDecision = self.policy.evaluate("ADMIT", ctx)
@@ -624,23 +680,27 @@ class AntBus:
                 f"Replay/concurrent admission detected: packet_id {packet.packet_id!r} was already claimed."
             )
 
-        gate_att = self._sign_attestation(packet, gate_signer, StageName.ADMITTED, packet.eut_state, note="admitted", now=now)
-        admitted = AntPacket[Admitted](
-            packet_id=packet.packet_id,
-            producer_id=packet.producer_id,
-            producer_family=packet.producer_family,
-            recipient_id=packet.recipient_id,
-            stage=StageName.ADMITTED,
-            eut_state=packet.eut_state,
-            created_at=packet.created_at,
-            ttl_seconds=packet.ttl_seconds,
-            payload=packet.payload,
-            producer_source_ids=packet.producer_source_ids,
-            encrypted_payload=packet.encrypted_payload,
-            attestations=packet.attestations + (gate_att,),
-        )
-        self.ledger.append("packet_admitted", {"packet_id": admitted.packet_id, "ctx": ctx})
-        return admitted
+        try:
+            gate_att = self._sign_attestation(packet, gate_signer, StageName.ADMITTED, packet.eut_state, note="admitted", now=now)
+            admitted = AntPacket[Admitted](
+                packet_id=packet.packet_id,
+                producer_id=packet.producer_id,
+                producer_family=packet.producer_family,
+                recipient_id=packet.recipient_id,
+                stage=StageName.ADMITTED,
+                eut_state=packet.eut_state,
+                created_at=packet.created_at,
+                ttl_seconds=packet.ttl_seconds,
+                payload=packet.payload,
+                producer_source_ids=packet.producer_source_ids,
+                encrypted_payload=packet.encrypted_payload,
+                attestations=packet.attestations + (gate_att,),
+            )
+            self.ledger.append("packet_admitted", {"packet_id": admitted.packet_id, "ctx": ctx})
+            return admitted
+        except Exception:
+            self.replay_store.release(packet.packet_id)
+            raise
 
     def authorize_action(
         self,
@@ -649,7 +709,7 @@ class AntBus:
         now: float | None = None,
     ) -> PolicyDecision:
         """Consumer-side enforcement verifying full Ed25519 chain + policy before executing downstream actions."""
-        self.verify_attestation_chain(packet)
+        self.verify_attestation_chain(packet, now=now)
         ctx = self.build_policy_context(packet, now=now)
         dec = self.policy.evaluate(action, ctx)
         if not dec.allowed:

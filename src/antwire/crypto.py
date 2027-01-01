@@ -22,6 +22,27 @@ E2E_SCHEME = "X25519-EPHEMERAL-STATIC-HKDF-SHA256-AES256GCM"
 E2E_HKDF_INFO = b"antwire-v0.1-e2e-aes256gcm"
 
 
+def _write_secret_file(path: str | Path, content: str) -> None:
+    """Writes secret key material with restrictive 0o600 creation mode on POSIX (no post-write chmod TOCTOU).
+
+    For production deployments, prefer KMS/HSM or OS secret stores over local plaintext JSON keyfiles.
+    """
+    p = Path(path)
+    if os.name == "posix":
+        fd = os.open(str(p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(content)
+        except Exception:
+            raise
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
+    else:
+        p.write_text(content, encoding="utf-8")
+
+
 @dataclass
 class RootAuthority:
     """Deployment Trust Root signing AgentIdentity bindings (pubkey -> role + model_family + model_card)."""
@@ -43,18 +64,13 @@ class RootAuthority:
         return self.public_bytes().hex()
 
     def save_key(self, path: str | Path) -> None:
-        """Saves RootAuthority private key material to a local JSON keyfile (chmod 0600 on POSIX)."""
+        """Saves RootAuthority private key material to a local JSON keyfile (0o600 at creation on POSIX; use KMS/HSM in prod)."""
         raw = self.ed25519_private_key.private_bytes(
             encoding=serialization.Encoding.Raw,
             format=serialization.PrivateFormat.Raw,
             encryption_algorithm=serialization.NoEncryption(),
         ).hex()
-        p = Path(path)
-        p.write_text(json.dumps({"issuer_id": self.issuer_id, "ed25519_priv_hex": raw}, indent=2), encoding="utf-8")
-        try:
-            os.chmod(p, 0o600)
-        except OSError:
-            pass
+        _write_secret_file(path, json.dumps({"issuer_id": self.issuer_id, "ed25519_priv_hex": raw}, indent=2))
 
     @classmethod
     def load_key(cls, path: str | Path) -> "RootAuthority":
@@ -143,7 +159,7 @@ class EnclaveKeyPair:
         return self.ed25519_private_key.sign(canonical_json_bytes(obj)).hex()
 
     def save_key(self, path: str | Path) -> None:
-        """Saves this single enclave's private keys to a local JSON keyfile for cross-process isolation."""
+        """Saves this single enclave's private keys to a local JSON keyfile (0o600 at creation on POSIX; use KMS/HSM in prod)."""
         ed_raw = self.ed25519_private_key.private_bytes(
             encoding=serialization.Encoding.Raw,
             format=serialization.PrivateFormat.Raw,
@@ -154,8 +170,8 @@ class EnclaveKeyPair:
             format=serialization.PrivateFormat.Raw,
             encryption_algorithm=serialization.NoEncryption(),
         ).hex()
-        p = Path(path)
-        p.write_text(
+        _write_secret_file(
+            path,
             json.dumps(
                 {
                     "agent_id": self.agent_id,
@@ -167,12 +183,7 @@ class EnclaveKeyPair:
                 },
                 indent=2,
             ),
-            encoding="utf-8",
         )
-        try:
-            os.chmod(p, 0o600)
-        except OSError:
-            pass
 
     @classmethod
     def load_key(cls, path: str | Path) -> "EnclaveKeyPair":
