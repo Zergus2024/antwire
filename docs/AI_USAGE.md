@@ -17,7 +17,7 @@ AntWire is **NOT**:
 |---|---|---|
 | Single agent stuck in retry loops, repeating identical failed patches or oscillating `A -> B -> A` | **`FeedbackCatchGuard`** only *(zero keys/crypto needed)* | O(1) deterministic SHA-256 / AST cycle detection (`hash_mode="ast"` for Python code), transitions stalled tasks to `EutState.HOLD` and recommends switching model family. |
 | Multiple agents in **separate OS processes / containers / hosts** with untrusted relays or orchestrator, needing tamper-evident admission before irreversible actions | **`AntBus.production(...)`** + `RootAuthority` + `SqliteReplayStore` + `InterModelTracer` + `antwire verify` | Enforces Root-CA role binding, Ed25519 attestation chains, cross-family quorum (`ACT_IRREVERSIBLE`), persistent replay & dissent tracking, and offline audit CLI. |
-| Single trusted Python script calling one LLM and running local unit tests | **Do NOT add `AntBus`** | In-memory signatures in one trusted process add no security boundary. Plain Python + tests is simpler and sufficient. |
+| Single trusted Python script / single controller calling LLM subagents + local tests | **Do NOT add `AntBus`** *(optional `FeedbackCatchGuard` only)* | In-memory signatures in one trusted process add no cryptographic boundary. **Still keep** `base_commit + diff_sha256` binding, one-time approval idempotency, and a full decision audit log (allows + denials) — skipping `AntBus` does NOT mean skipping auditability. |
 | Need semantic prompt-injection immunity on arbitrary paraphrased prose | **Do NOT rely on AntWire sanitizer alone** | Pair AntWire's data/control separation & executable `EvidenceCertificate` with OS sandboxing and least-privilege tool scoping. |
 
 ## 3. Exact `v0.1.2` Public API Quick Reference

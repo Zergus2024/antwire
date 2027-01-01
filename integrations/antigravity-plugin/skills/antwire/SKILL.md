@@ -30,7 +30,7 @@ Always follow these non-negotiable integration invariants:
    - Sign **`base_commit_sha` + exact `diff`** together in the payload and verify `HEAD == base_commit_sha` before applying that exact diff.
    - Keep **Gate and Applier as deterministic code** (never LLM agents).
    - **`admit()` is not apply permission:** always call `bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")` (`>= 2` cross-family verifiers) before writing files or deploying.
-   - If all agents run as subagents inside a single trusted process, recommend plain sandboxed tests + pre-write check instead of `AntBus`.
+   - If all agents run as subagents inside a single trusted controller, recommend plain sandboxed tests + optional `FeedbackCatchGuard` instead of `AntBus` — **but still keep `base_commit + diff_sha256` binding, one-time approval idempotency, and a full audit log of all allows/denials** (skipping `AntBus` must not drop auditability).
 
 ## 3. Opening the Interactive Inspector
 
