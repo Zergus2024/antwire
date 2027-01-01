@@ -7,6 +7,7 @@ family-handoff recommendation.
 """
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -14,9 +15,25 @@ from typing import Any
 from .types import EutState, sha256_canonical
 
 
-def normalize_proposal_for_hash(proposal: Any) -> Any:
-    """Normalizes whitespace/comments in strings so cosmetic-only retries still trigger duplicate detection."""
+def normalize_proposal_for_hash(proposal: Any, hash_mode: str = "normalized") -> Any:
+    """Normalizes a proposal for deterministic stagnation hashing.
+
+    Supported `hash_mode` values:
+      - `"normalized"` (default): strips blank/comment lines and collapses whitespace in strings.
+      - `"exact"`: hashes exact raw bytes/values without any whitespace normalization.
+      - `"ast"`: canonicalizes valid Python source via `ast.dump()` (preserving string-literal whitespace
+        like `"hello world"` vs `"helloworld"`), falling back to exact string on non-Python text.
+    """
+    if hash_mode not in ("normalized", "exact", "ast"):
+        raise ValueError(f"Unsupported hash_mode: {hash_mode!r}; expected 'normalized', 'exact', or 'ast'.")
+    if hash_mode == "exact":
+        return proposal
     if isinstance(proposal, str):
+        if hash_mode == "ast":
+            try:
+                return ast.dump(ast.parse(proposal), include_attributes=False)
+            except SyntaxError:
+                return proposal
         lines = []
         for ln in proposal.replace("\r\n", "\n").splitlines():
             s = ln.strip()
@@ -25,9 +42,9 @@ def normalize_proposal_for_hash(proposal: Any) -> Any:
             lines.append(re.sub(r"\s+", " ", s))
         return "\n".join(lines)
     if isinstance(proposal, dict):
-        return {k: normalize_proposal_for_hash(v) for k, v in sorted(proposal.items())}
+        return {k: normalize_proposal_for_hash(v, hash_mode=hash_mode) for k, v in sorted(proposal.items())}
     if isinstance(proposal, (list, tuple)):
-        return [normalize_proposal_for_hash(x) for x in proposal]
+        return [normalize_proposal_for_hash(x, hash_mode=hash_mode) for x in proposal]
     return proposal
 
 
@@ -59,13 +76,21 @@ class FeedbackCatchGuard:
         self,
         max_duplicate_repeats: int = 2,
         max_attempts_per_family: int = 3,
+        hash_mode: str = "normalized",
+        max_tasks: int = 10_000,
     ) -> None:
         if max_duplicate_repeats < 2:
             raise ValueError("max_duplicate_repeats must be >= 2.")
         if max_attempts_per_family < 1:
             raise ValueError("max_attempts_per_family must be >= 1.")
+        if hash_mode not in ("normalized", "exact", "ast"):
+            raise ValueError(f"Unsupported hash_mode: {hash_mode!r}")
+        if max_tasks < 1:
+            raise ValueError("max_tasks must be >= 1.")
         self.max_duplicate_repeats = max_duplicate_repeats
         self.max_attempts_per_family = max_attempts_per_family
+        self.hash_mode = hash_mode
+        self.max_tasks = max_tasks
         self._tasks: dict[str, _TaskTrajectory] = {}
 
     def record_failure(
@@ -76,11 +101,14 @@ class FeedbackCatchGuard:
         error_signature: str = "",
     ) -> FeedbackDecision:
         """Records a failed attempt for `task_id` and returns whether to continue or force `EutState.HOLD`."""
+        if task_id not in self._tasks and len(self._tasks) >= self.max_tasks:
+            oldest_key = next(iter(self._tasks))
+            del self._tasks[oldest_key]
         traj = self._tasks.setdefault(task_id, _TaskTrajectory())
         if producer_family not in traj.tried_families:
             traj.tried_families.append(producer_family)
 
-        norm = normalize_proposal_for_hash(proposal)
+        norm = normalize_proposal_for_hash(proposal, hash_mode=self.hash_mode)
         prop_hash = sha256_canonical({"norm_proposal": norm})
         traj.seen_hashes[prop_hash] = traj.seen_hashes.get(prop_hash, 0) + 1
         traj.history.append(prop_hash)

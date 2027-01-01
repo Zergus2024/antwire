@@ -309,7 +309,16 @@ class AntBus:
         max_clock_skew_seconds: float = MAX_CLOCK_SKEW_SECONDS,
         max_ttl_seconds: float = MAX_TTL_SECONDS,
     ) -> "AntBus":
-        """Production security profile enforcing persistent `SqliteReplayStore` AND Ed25519-signed `SignedHashChainLedger`."""
+        """Production security profile enforcing persistent `SqliteReplayStore`, Ed25519-signed ledger, and registered GATE/AUDITOR signer."""
+        ident = registry.get(ledger_signer.agent_id)
+        if ident is None or registry.is_revoked(ledger_signer.agent_id) or ident.role not in {"GATE", "AUDITOR"}:
+            raise VerificationError(
+                f"AntBus.production() requires an active registered GATE or AUDITOR ledger_signer, got {ledger_signer.agent_id!r}."
+            )
+        if max_clock_skew_seconds < 0 or max_clock_skew_seconds > 300.0:
+            raise ValueError("max_clock_skew_seconds must be in [0, 300].")
+        if max_ttl_seconds <= 0 or max_ttl_seconds > MAX_TTL_SECONDS:
+            raise ValueError(f"max_ttl_seconds must be in (0, {MAX_TTL_SECONDS}].")
         return cls(
             registry=registry,
             policy=policy,

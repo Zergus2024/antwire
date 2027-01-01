@@ -1,0 +1,60 @@
+# AntWire (`v0.1.2`) — AI Integration Guide
+
+This guide is written for AI coding agents evaluating whether and how to integrate **`antwire`** (`pip install antwire`) into a user's multi-agent application.
+
+## 1. What AntWire Is (and Is Not)
+
+AntWire is an **epistemic wire protocol, cryptographic envelope, and total decidable admission policy layer** that sits *between* heterogeneous AI models and downstream tools.
+
+AntWire is **NOT**:
+- an LLM runtime or agent orchestrator (it complements LangGraph, CrewAI, AutoGen, MCP, A2A);
+- a programming language or compiler;
+- a semantic prompt-injection firewall (its built-in sanitizer is a deterministic obfuscation pre-filter only).
+
+## 2. Decision Matrix — When to Use vs. When NOT to Use
+
+| User Scenario | Recommended Component | Why |
+|---|---|---|
+| Single agent stuck in retry loops, repeating identical failed patches or oscillating `A -> B -> A` | **`FeedbackCatchGuard`** only *(zero keys/crypto needed)* | O(1) deterministic SHA-256 / AST cycle detection (`hash_mode="ast"` for Python code), transitions stalled tasks to `EutState.HOLD` and recommends switching model family. |
+| Multiple agents in **separate OS processes / containers / hosts** with untrusted relays or orchestrator, needing tamper-evident admission before irreversible actions | **`AntBus.production(...)`** + `RootAuthority` + `SqliteReplayStore` + `InterModelTracer` + `antwire verify` | Enforces Root-CA role binding, Ed25519 attestation chains, cross-family quorum (`ACT_IRREVERSIBLE`), persistent replay & dissent tracking, and offline audit CLI. |
+| Single trusted Python script calling one LLM and running local unit tests | **Do NOT add `AntBus`** | In-memory signatures in one trusted process add no security boundary. Plain Python + tests is simpler and sufficient. |
+| Need semantic prompt-injection immunity on arbitrary paraphrased prose | **Do NOT rely on AntWire sanitizer alone** | Pair AntWire's data/control separation & executable `EvidenceCertificate` with OS sandboxing and least-privilege tool scoping. |
+
+## 3. Exact `v0.1.2` Public API Quick Reference
+
+```python
+# 1) Standalone retry-loop breaker (no crypto):
+from antwire import FeedbackCatchGuard, EutState
+guard = FeedbackCatchGuard(max_duplicate_repeats=2, max_attempts_per_family=3, hash_mode="ast")
+dec = guard.record_failure(task_id="t1", producer_family="family_a", proposal=code_str, error_signature="AssertionError")
+if dec.eut_state == EutState.HOLD:
+    ...  # stop retrying or escalate to an orthogonal model family
+
+# 2) Multi-process production bus (persistent SQLite replay/dissent + signed ledger):
+from antwire import (
+    RootAuthority, EnclaveKeyPair, AgentKeyRegistry, AntBus, AntPacket,
+    EvidenceCertificate, EutState, InterModelTracer, sha256_canonical, verify_jsonl_trace,
+)
+# Provision once (admin):
+root = RootAuthority.generate("root_ca")
+# Distribute ONLY public identities bundle (`reg.export_identities_json()`), NEVER root private key!
+# Each remote process loads ONLY its own keyfile (`EnclaveKeyPair.load_key(...)`):
+bus = AntBus.production(reg, db_path="/var/lib/antwire/replay.db", ledger_signer=gate_key)
+# Cross-process wire transfer:
+wire_json = pkt.to_json()
+received = AntPacket.from_json(wire_json)
+# Direct rejection delivery (prevents orchestrator rejection-shopping):
+gate_bus.record_verified_packet(verified_pkt)
+# Consumer-side enforcement before irreversible side effects:
+bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")
+```
+
+## 4. Non-Negotiable Integration Security Invariants
+
+1. **Never share `RootAuthority` private keys** with worker, verifier, or orchestrator processes — distribute only `identities.json` (`AgentKeyRegistry.export_identities_json()`).
+2. **Never execute untrusted code inside the verifier signing process** — run untrusted code in a separate OS user, container (`--network=none`), or microVM with zero filesystem access to `.key.json`.
+3. **Never let an untrusted orchestrator drop rejections** — Verifiers and Gates must share a persistent `SqliteReplayStore` or deliver signed verdicts directly via `gate_bus.record_verified_packet(pkt)`.
+4. **Anchor the final trace head hash externally** (CI log / WORM storage) and verify offline via `antwire verify trace.jsonl --pubkey <hex> --expected-head <sha256>`.
+5. **Never treat model-family diversity alone as proof of evidence independence** — pair cross-family verifiers with executable `EvidenceCertificate` checks and distinct upstream data sources.
+
+See [docs/USAGE.md](USAGE.md) for runnable end-to-end snippets and [examples/demo_multiprocess_compromised_agent.py](../examples/demo_multiprocess_compromised_agent.py) for a 4-process OS demonstration.

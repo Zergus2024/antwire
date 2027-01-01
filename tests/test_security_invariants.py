@@ -416,6 +416,33 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
                 self.assertTrue(pbus.ledger.verify_chain(self.reg))
             finally:
                 pbus.replay_store.close()  # type: ignore[attr-defined]
+            # AntBus.production() MUST reject a non-GATE/AUDITOR ledger_signer
+            with self.assertRaises(VerificationError):
+                AntBus.production(self.reg, db, ledger_signer=self.prod)
+
+    def test_gpt_audit_toon_duplicate_fields_and_feedback_catch_ast_mode(self) -> None:
+        """GPT AW-11 & TOON audit: duplicate TOON fields rejected; AST hash_mode preserves string-literal whitespace."""
+        from antwire import FeedbackCatchGuard, ToonFormatError, parse_toon_table_strict, render_toon_table
+
+        with self.assertRaises(ToonFormatError):
+            render_toon_table("tbl", ["id", "id"], [{"id": "1"}])
+        with self.assertRaises(ToonFormatError):
+            parse_toon_table_strict("tbl[1]{id,id}:\n  1,2")
+
+        # AST mode distinguishes `"hello world"` from `"helloworld"` (different Python programs!)
+        g_ast = FeedbackCatchGuard(max_duplicate_repeats=2, max_attempts_per_family=5, hash_mode="ast", max_tasks=2)
+        d1 = g_ast.record_failure("t_str", "fam_a", 'msg = "hello world"\n')
+        d2 = g_ast.record_failure("t_str", "fam_a", 'msg = "helloworld"\n')
+        self.assertEqual(d1.status, "PROGRESS")
+        self.assertEqual(d2.status, "PROGRESS")
+        self.assertNotEqual(d1.proposal_sha256, d2.proposal_sha256)
+        # But semantically identical Python with different comments/spacing STILL triggers HOLD in AST mode!
+        d3 = g_ast.record_failure("t_str", "fam_a", 'msg   =   "hello world"  # comment\n')
+        self.assertEqual(d3.status, "HOLD_STAGNATION")
+        # Bounded max_tasks eviction prevents unbounded memory growth
+        g_ast.record_failure("t_2", "fam_a", "x = 1")
+        g_ast.record_failure("t_3", "fam_a", "x = 2")
+        self.assertEqual(len(g_ast._tasks), 2)
 
 
 if __name__ == "__main__":

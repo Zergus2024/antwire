@@ -1,0 +1,16 @@
+# AntWire
+
+> Open-source epistemic wire protocol, cryptographic envelope (`Ed25519` + `X25519/AES-256-GCM`), total decidable Policy DSL, and deterministic retry-loop guard (`FeedbackCatchGuard`) for heterogeneous multi-agent AI systems (`Apache-2.0`, `pip install antwire`).
+
+## Core Documentation
+- [README.md](https://github.com/Zergus2024/antwire/blob/main/README.md): Overview, design pillars, prior art, and verified benchmark summary.
+- [docs/AI_USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/AI_USAGE.md): Decision matrix and integration invariants for AI coding agents.
+- [docs/USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/USAGE.md): Runnable practical guide (`FeedbackCatchGuard`, 4-role wire flow, `antwire verify` CLI, honest trust boundaries).
+- [docs/SPEC_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/docs/SPEC_v0.1.md): Canonical wire schema, EUT typestate, `EvidenceCertificate`, Policy DSL EBNF.
+- [docs/CRYPTO_AND_ENCRYPTION.md](https://github.com/Zergus2024/antwire/blob/main/docs/CRYPTO_AND_ENCRYPTION.md): Threat model, `RootAuthority`, Ed25519 attestation, ephemeral-static X25519/AES-256-GCM.
+- [docs/TRACEABILITY_EU_AI_ACT.md](https://github.com/Zergus2024/antwire/blob/main/docs/TRACEABILITY_EU_AI_ACT.md): Signed hash-chained `TraceSpan` JSONL export and EU AI Act Art. 12/14 alignment notes.
+
+## Code & Examples
+- [examples/demo_multiprocess_compromised_agent.py](https://github.com/Zergus2024/antwire/blob/main/examples/demo_multiprocess_compromised_agent.py): 4-process OS demo blocking payload swap, forged approval, rejection shopping, and replay.
+- [tests/test_security_invariants.py](https://github.com/Zergus2024/antwire/blob/main/tests/test_security_invariants.py): Adversarial regression probes, 500-trial invariant checks, and executable `USAGE.md` validation.
+- [benchmarks/N100_CROSS_FAMILY_RESULTS_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/benchmarks/N100_CROSS_FAMILY_RESULTS_v0.1.md): Live `N=100` 7-arm static vs. executable oracle & two-way symmetric `7B <-> 7B` quorum study.

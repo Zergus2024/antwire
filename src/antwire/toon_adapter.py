@@ -1,10 +1,11 @@
-"""Lossless, fail-closed TOON (Token-Oriented Object Notation) tabular boundary rendering adapter for AntWire.
+"""Schema-constrained, string-typed, fail-closed TOON (Token-Oriented Object Notation) tabular boundary rendering adapter for AntWire.
 
 Design invariant (strict 3-layer separation):
-  1. Wire & Ed25519 signature truth: ALWAYS Canonical JSON (JCS) in `antwire.types` — NEVER TOON.
+  1. Wire & Ed25519 signature truth: ALWAYS Canonical JSON in `antwire.types` — NEVER TOON.
   2. Single heterogeneous LLM verdict outputs: ALWAYS Compact JSON + constrained decoding.
   3. Uniform tabular batch LLM inputs (claims, evidence tables, verification matrices):
-     TOON may be used as a lossless boundary rendering with a **Gate-Owned `[N]` header**
+     TOON may be used as a **string-typed tabular boundary rendering** (`parse_toon_table_strict` returns
+     `dict[str, str]`; not general typed round-trip serialization) with a **Gate-Owned `[N]` header**
      so any silent row omission or column corruption triggers deterministic `ToonOmissionError` -> `HOLD`.
 """
 from __future__ import annotations
@@ -50,6 +51,8 @@ def render_toon_table(table_name: str, fields: Sequence[str], rows: Sequence[dic
     if not fields:
         raise ToonFormatError("TOON fields must be non-empty.")
     field_list = list(fields)
+    if len(set(field_list)) != len(field_list):
+        raise ToonFormatError(f"Duplicate TOON field names are forbidden: {field_list!r}")
     for f in field_list:
         if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", f):
             raise ToonFormatError(f"Invalid TOON field name: {f!r}")
@@ -81,6 +84,8 @@ def parse_toon_table_strict(
     table_name, declared_n_str, fields_str = m.group(1), m.group(2), m.group(3)
     declared_n = int(declared_n_str)
     fields = [f.strip() for f in fields_str.split(",") if f.strip()]
+    if len(set(fields)) != len(fields):
+        raise ToonFormatError(f"Duplicate TOON field names in header: {fields!r}")
 
     if expected_table is not None and table_name != expected_table:
         raise ToonFormatError(f"Table mismatch: expected {expected_table!r}, got {table_name!r}")

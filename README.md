@@ -77,7 +77,7 @@ AntWire complements — rather than replaces — existing agent transport, tool,
 
 ## Quickstart & Usage Guide
 
-See **[docs/USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/USAGE.md)** for a step-by-step practical guide (when to use `FeedbackCatchGuard` standalone vs multi-process `AntBus` + `SqliteReplayStore` + `antwire verify`, key provisioning, `AntPacket.to_json()`/`from_json()`, and honest trust boundaries).
+See **[docs/USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/USAGE.md)** for a step-by-step practical guide (when to use `FeedbackCatchGuard` standalone vs multi-process `AntBus.production()` + `SqliteReplayStore` + `antwire verify`, key provisioning, `AntPacket.to_json()`/`from_json()`, and honest trust boundaries). For AI coding agents evaluating or integrating AntWire, see **[docs/AI_USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/AI_USAGE.md)**, **[llms.txt](https://github.com/Zergus2024/antwire/blob/main/llms.txt)**, and **[AGENTS.md](https://github.com/Zergus2024/antwire/blob/main/AGENTS.md)**.
 
 ```bash
 pip install antwire
