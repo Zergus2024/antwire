@@ -24,12 +24,12 @@ Most multi-agent AI systems coordinate models by passing **unbounded, unsigned f
 
 ---
 
-## Core Design Pillars (v0.1.1)
+## Core Design Pillars (v0.1.2)
 
-| Pillar | Mechanism in AntWire v0.1.1 | Security / Engineering Role |
+| Pillar | Mechanism in AntWire v0.1.2 | Security / Engineering Role |
 |---|---|---|
 | **1. Stateless Typed Envelopes** | Immutable canonical JSON (`AntPacket[Stage]`) with TTL + stateful Gate replay guard | Removes unbounded free-text chat history and blocks duplicate admission replays |
-| **2. Root-CA Authenticated Identity** | `RootAuthority` signs `AgentIdentity` (`pubkey + role + model_family + model_card_sha256`) | Prevents workers from self-declaring privileged roles (`GATE`/`VERIFIER`) or spoofing model families *(software Root CA in v0.1.1; hardware TEE optional in prod)* |
+| **2. Root-CA Authenticated Identity & Revocation** | `RootAuthority` signs `AgentIdentity` (`pubkey + role + model_family + model_card_sha256`); `AgentKeyRegistry.revoke(agent_id)` enforces `any_signer_revoked` fail-closed | Prevents workers from self-declaring privileged roles (`GATE`/`VERIFIER`) or spoofing families, and blocks revoked keys locally *(software Root CA + registry revocation in v0.1.2; hardware TEE and distributed CRL/OCSP/short-lived SPIFFE SVIDs remain production extensions)* |
 | **3. Role-Bound Ed25519 Transitions** | Strict role check per stage + mandatory `EvidenceCertificate` + mandatory `GATE` signature | Eliminates bare self-declared `RESOLVED` claims and unsigned admissions |
 | **4. End-to-End Payload Encryption** | **X25519 (ephemeral-static) + HKDF-SHA256 + AES-256-GCM** with routing AAD | Confidential payloads remain opaque to relays/auditors *(see honest FS/PCS boundary in `docs/CRYPTO_AND_ENCRYPTION.md`)* |
 | **5. Family & Source Independence** | Structural invariants: `same_family_verified == false` and `shared_source_overlap == false` | Blocks same-family echo chambers and single-source double counting |
