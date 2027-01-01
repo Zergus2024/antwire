@@ -16,11 +16,15 @@ import time
 from pathlib import Path
 from typing import Any
 
-# Allow running both with installed `antwire` package and from a source checkout
+# Allow running with installed `antwire`, plugin-local `.venv`, or a source checkout
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-REPO_SRC = PLUGIN_ROOT.parents[1] / "src"
-if REPO_SRC.exists() and str(REPO_SRC) not in sys.path:
-    sys.path.insert(0, str(REPO_SRC))
+for _sp in (
+    PLUGIN_ROOT / ".venv" / "Lib" / "site-packages",
+    *sorted((PLUGIN_ROOT / ".venv" / "lib").glob("python*/site-packages")),
+    PLUGIN_ROOT.parents[1] / "src",
+):
+    if _sp.exists() and str(_sp) not in sys.path:
+        sys.path.insert(0, str(_sp))
 
 from antwire import (  # noqa: E402
     AgentKeyRegistry,
