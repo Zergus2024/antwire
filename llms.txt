@@ -4,6 +4,7 @@
 
 ## Core Documentation
 - [README.md](https://github.com/Zergus2024/antwire/blob/main/README.md): Overview, design pillars, prior art, and verified benchmark summary.
+- [docs/API_QUICK_REFERENCE.md](https://github.com/Zergus2024/antwire/blob/main/docs/API_QUICK_REFERENCE.md): Compact machine-oriented `v0.1.2` public API contract, component selector, and non-equivalence invariants (read first instead of inspecting internal source).
 - [docs/AI_USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/AI_USAGE.md): Decision matrix and integration invariants for AI coding agents.
 - [docs/USAGE.md](https://github.com/Zergus2024/antwire/blob/main/docs/USAGE.md): Runnable practical guide (`FeedbackCatchGuard`, 4-role wire flow, `antwire verify` CLI, honest trust boundaries).
 - [docs/SPEC_v0.1.md](https://github.com/Zergus2024/antwire/blob/main/docs/SPEC_v0.1.md): Canonical wire schema, EUT typestate, `EvidenceCertificate`, Policy DSL EBNF.

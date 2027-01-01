@@ -11,10 +11,15 @@ description: >-
 
 Use this skill whenever the user is building a multi-agent workflow, auditing signed agent traces, stopping unproductive retry loops, or evaluating admission policies with `antwire`.
 
-## 0. Fast-Path & Token Discipline (Read First)
+## 0. Integration Efficiency & Token Discipline (Read First)
 
-- **Do NOT read `.venv/.../antwire/*.py`, `src/antwire/*.py`, or `antwire_mcp_server.py` just to confirm API signatures or defaults** unless you are explicitly editing AntWire's own source code. Use the **Canonical `v0.1.2` API Cheatsheet** in Section 3 below and call MCP tools directly — this saves ~100k–150k input tokens per session.
+- **Prefer documented public APIs over source inspection:** Do **not** inspect `.venv/.../site-packages/antwire/*.py`, `src/antwire/*.py`, or `antwire_mcp_server.py` for ordinary integration tasks. Use the **Canonical `v0.1.2` API Cheatsheet** in Section 3 (or `docs/API_QUICK_REFERENCE.md`) and call MCP tools directly.
+- **Inspect package source ONLY when:**
+  1. the documented API is insufficient;
+  2. runtime behavior contradicts documentation; or
+  3. a security audit or implementation-level investigation is explicitly requested.
 - **Never simulate `FeedbackCatchGuard` counts or Policy DSL verdicts mentally:** call `antwire_feedback_check` or `antwire_evaluate_policy` directly (~250 tokens, `<1 ms`, eliminates off-by-one and AST hallucinations).
+- **Never infer `ACT_IRREVERSIBLE` authorization from `admit()` or `antwire_evaluate_policy` dry-run alone.**
 
 ## 1. Choose the Right Component (Never Over-Engineer)
 
