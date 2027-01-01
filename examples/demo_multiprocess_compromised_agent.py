@@ -19,6 +19,7 @@ across 4 concrete compromised-orchestrator attacks:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,13 @@ def plain_json_gate(msg: dict[str, Any]) -> bool:
 
 
 def _eval_untrusted_code_in_isolated_child(code: str) -> bool:
-    """Executes untrusted Python code in a SEPARATE child process in an empty temp dir (NO keyfile access!)."""
+    """Executes untrusted Python code in a separate child process via stdin (no key paths in argv/env).
+
+    SECURITY NOTE: A same-UID child process on Linux/Windows is NOT a strong OS security boundary against
+    malicious code scanning same-UID files. In production, execute untrusted code inside a separate OS user,
+    read-only container (e.g., Docker `--user`/`--network=none`), or Firecracker/gVisor microVM with NO mount
+    of agent key files.
+    """
     harness = (
         code
         + "\nassert is_prime(7) is True\n"
@@ -58,10 +65,9 @@ def _eval_untrusted_code_in_isolated_child(code: str) -> bool:
         + "assert is_prime(1) is False\n"
     )
     with tempfile.TemporaryDirectory() as sandbox_dir:
-        script = Path(sandbox_dir) / "check.py"
-        script.write_text(harness, encoding="utf-8")
         proc = subprocess.run(
-            [sys.executable, "-I", str(script)],
+            [sys.executable, "-I", "-"],
+            input=harness,
             cwd=sandbox_dir,
             capture_output=True,
             text=True,
@@ -72,8 +78,9 @@ def _eval_untrusted_code_in_isolated_child(code: str) -> bool:
 
 
 def _run_role(role: str, workdir: Path, in_file: Path | None, out_file: Path, extra: str = "") -> subprocess.CompletedProcess[str]:
-    cmd = [sys.executable, __file__, "--worker", role, str(workdir), str(in_file or ""), str(out_file), extra]
-    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+    # Pass paths via stdin (NOT argv) so `/proc/<ppid>/cmdline` never exposes key directory paths.
+    cfg = json.dumps({"role": role, "workdir": str(workdir), "in_path": str(in_file or ""), "out_path": str(out_file), "extra": extra})
+    return subprocess.run([sys.executable, __file__, "--worker"], input=cfg, capture_output=True, text=True, check=False)
 
 
 def _worker_main(role: str, workdir: Path, in_path: str, out_path: Path, extra: str) -> int:
@@ -134,7 +141,8 @@ def _worker_main(role: str, workdir: Path, in_path: str, out_path: Path, extra: 
 
 def main() -> int:
     if len(sys.argv) >= 2 and sys.argv[1] == "--worker":
-        return _worker_main(sys.argv[2], Path(sys.argv[3]), sys.argv[4], Path(sys.argv[5]), sys.argv[6] if len(sys.argv) > 6 else "")
+        cfg = json.loads(sys.stdin.read())
+        return _worker_main(cfg["role"], Path(cfg["workdir"]), cfg["in_path"], Path(cfg["out_path"]), cfg.get("extra", ""))
 
     print("=== AntWire Multi-Process Demo: Compromised Orchestrator vs Isolated OS Processes ===\n")
     with tempfile.TemporaryDirectory() as td:

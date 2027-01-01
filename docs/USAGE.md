@@ -42,11 +42,13 @@ for proposal in ["def f(x): return x + 1", "# retry\ndef f(x):  return x + 1"]:
 
 ---
 
-## 3. Multi-Process Setup (Separate Keys Per Process — Self-Contained Runnable Example)
+## 3. End-to-End 4-Role Cross-Process Wire Flow (Single-File Walkthrough)
+
+The runnable walkthrough below simulates all 4 roles in one Python script for easy copy-paste; see **[examples/demo_multiprocess_compromised_agent.py](https://github.com/Zergus2024/antwire/blob/main/examples/demo_multiprocess_compromised_agent.py)** for 4 genuinely separate OS processes (`subprocess.run`, zero shared memory).
 
 Each OS process or microservice holds **only its own private key file** (`chmod 0600`). Remote processes **never** receive the Root CA private key — only the public `identities.json` bundle.
 
-> **Critical anti-rejection-shopping rule:** To prevent a compromised orchestrator from dropping a `FALSE_RESOLUTION`/`HOLD` verdict and shopping an earlier packet copy to another verifier, **Verifiers MUST either share the Gate's persistent `SqliteReplayStore` OR send signed verdicts directly to the Gate via `gate_bus.record_verified_packet(pkt)`** (never relying solely on the untrusted orchestrator to forward rejections). Untrusted code under test MUST be executed in a separate sandbox process that cannot read the verifier's `.key.json`.
+> **Critical anti-rejection-shopping rule (operational deployment requirement):** AntWire cannot see rejections stored in a disconnected local database. To prevent a compromised orchestrator from dropping a `FALSE_RESOLUTION`/`HOLD` verdict and shopping an earlier packet copy to another verifier, **Verifiers MUST either share the Gate's persistent `SqliteReplayStore` OR send signed verdicts directly to the Gate via `gate_bus.record_verified_packet(pkt)`** (never relying solely on the untrusted orchestrator to forward rejections). Untrusted code under test MUST be executed inside an OS-level isolation boundary (separate OS user, container, or microVM) with zero filesystem access to signing keys.
 
 ```python
 import tempfile
@@ -178,7 +180,7 @@ python examples/demo_multiprocess_compromised_agent.py
 |---|---|---|
 | Post-verification payload tampering (TOCTOU) | **Yes** (Ed25519 over canonical core digest) | Separate OS processes / isolated keys |
 | Same-family self-verification | **Yes** (Root-CA bound `model_family`) | Root CA assigns honest `model_family` labels |
-| Concurrent replay & rejection-shopping across restarts | **Yes** (atomic `SqliteReplayStore`) | Verifiers & Gates share `SqliteReplayStore` or call `gate_bus.record_verified_packet()` directly |
+| Concurrent replay & rejection-shopping across restarts | **Yes** (atomic `SqliteReplayStore`) | **Deployment requirement (not enforced across disconnected stores):** Verifiers & Gates must share one `SqliteReplayStore` or deliver verdicts directly via `gate_bus.record_verified_packet()` |
 | Trailing-span truncation of `trace.jsonl` | **Yes** (`--expected-head`) | Operator anchors head hash externally (CI/WORM/S3 Object Lock) |
 | Arbitrary paraphrased semantic prompt injection | **No** | Built-in sanitizer is a deterministic obfuscation pre-filter only |
-| Verifying untrusted code safely | **External sandbox required** | Run untrusted code in an isolated container/subprocess with **no access to agent key files** |
+| Verifying untrusted code safely | **External OS sandbox required** | A same-UID subprocess is NOT a sufficient boundary against `/proc`/filesystem scanning; run untrusted code in a separate OS user, container (`--network=none`), or microVM with **no access to agent key files** |

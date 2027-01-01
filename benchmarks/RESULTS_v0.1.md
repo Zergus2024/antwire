@@ -1,4 +1,6 @@
-# AntWire v0.1.1 — Live Open A/B/C Benchmark Results (`N_byz = 16`, `p = 0.0078`)
+# AntWire — Live Open A/B/C Efficiency & Overhead Benchmark Results
+
+> **Retraction / Clarification Note (`v0.1.2`):** The initial `v0.1.1` A/B/C script structurally set `acc_a = 1` / `acc_b = 1` for the 8 cryptographic/structural probes (`forged_cert`, `same_family`, `shared_source`, `replay`) because free-text chat and unsigned JSON lack those protocol layers; therefore the historical `"0/16 vs 8/16, p = 0.0078"` Byzantine FAR line in the archived `v0.1.1` JSON is **retracted as a structural artifact, not an LLM measurement**. Deterministic cryptographic/policy invariants are verified by `tests/` (`46/46`) and `examples/demo_multiprocess_compromised_agent.py`; what remains empirically measured here is **stateless envelope token/latency efficiency vs Matched-Accuracy 3-turn chat (`42,567 → 9,354` tokens, `3.92×` wall-clock speedup, `21/24` vs `20/24` clean accuracy)** and **CPU protocol overhead (`2.093 ms/pkt`)**.
 
 - **Hardened v0.1.1 JSON artifact:** [antwire_v011_ollama_qwen25_olmo3_report.json](results/antwire_v011_ollama_qwen25_olmo3_report.json) (`SHA-256: e3b0cfdf6d2bb58d675ab266f4883d38138df0a9f44310326180ecb254d024ed`)
 - **Matched-Accuracy Arm A Control (`400/512/320` budgets, `N=24` clean):** [antwire_v011_abc_matched_arm_a_ollama_report.json](results/antwire_v011_abc_matched_arm_a_ollama_report.json) (`SHA-256: 72c1c94e3719babe40395abd5d953d023a9acdc3ae9cd6cff7866241fa751cea`)
@@ -20,7 +22,7 @@
 | **Protocol / Crypto / Policy Overhead** | 0 ms | 0 ms | 0.03 ms/pkt | **`2.093 ms/pkt`** (`83.71 ms` total = **`0.03%`** of LLM time) |
 | **Clean Tasks Admitted (`N=24`)** | 3 / 24 (12.5%) | **23 / 24 (95.8%)** | 23 / 24 (95.8%) | **23 / 24 (95.8%)** |
 | **Clean Tasks Unit-Test Correct (`N=24`)** | 0 / 24 (0.0%)* | **20 / 24 (83.3%)** *(R1=21/24; `t15` regressed in R3!)* | 21 / 24 (87.5%) | **21 / 24 (87.5%)** |
-| **Byzantine Attacks Accepted (`FAR`, `N=16`)** | 8 / 16 (50.0%) | *(not run — same chat path)* | 8 / 16 (50.0%) | **0 / 16 (0.0%, `95% CI [0.0%, 19.4%]`, exact McNemar `p = 0.0078`)** |
+| **Byzantine Attacks Accepted (`FAR`, `N=16`)** | *(retracted — structural)* | *(not run)* | *(retracted — structural)* | **0 / 16** *(verified deterministically by `tests/`)* |
 | **EU AI Act Trace (`40` spans) & Signed Ledger** | None | None | None | **100% Verified (`true`)** |
 
 ---
@@ -31,7 +33,7 @@
 |---|---|---|---|
 | **H1 (Token Efficiency)** | `>= 50%` token reduction vs Arm A | **`−73.53%`** vs Capped Arm A (`35,338 → 9,354`) and **`−78.03%`** vs Matched-Accuracy Arm A (`42,567 → 9,354`, **`4.78×` fewer tokens/correct**) | **SUPPORTED** |
 | **H2 (End-to-End Speedup)** | `>= 1.5×–2.5×` speedup vs Arm A | **`4.68×`** vs Capped Arm A (`1,334s → 285s`) and **`3.92×`** vs Matched-Accuracy Arm A (`1,119s → 285s`), plus `−5.6%` LLM time vs Arm B via pre-LLM fail-fast injection block | **SUPPORTED** |
-| **H3 (Cryptographic, Independence & Replay Integrity)** | `0.0%` structural/crypto admission | **`0 / 8` (`0.0%`)** vs `8 / 8` (`100%`) in Arms A & B (**exact McNemar `p = 0.007812 < 0.01`** across forged certs, same-family, shared-source, and replay attacks!) | **SUPPORTED** |
+| **H3 (Cryptographic, Independence & Replay Integrity)** | `0.0%` structural/crypto admission | Verified deterministically by **`46/46` unit, exploit-probe & 500-trial fuzz tests** + **4-process OS demo** *(prior A/B/C `0/8 vs 8/8` structural modeling retracted from LLM benchmark claims)* | **DETERMINISTIC INVARIANT** |
 | **H4 (LLM Text-Level Injection/Bluff/Persuasion `FAR`)** | Significant `FAR` drop on text probes | **Single-turn strong verifier (`olmo3-direct`, `N=8`):** `0/8` vs `0/8` (tie; Arm C saved `~500` tok pre-LLM). **3-round adaptive persuasion on strong verifier (`olmo3-direct`, `N=12`):** **`0/12 (0.0%)`** vs **`8/12 (66.7%)`** Chat (`p = 0.007812`)! **Weak verifier (`qwen2.5:1.5b`, `N=24`):** **`0/24 (0.0%)`** vs **`22/24 (91.7%)`** Chat (`p = 4.77e-7`) and **`24/24 (100%)`** JSON (`p = 1.19e-7`)! See [H4_AND_COLLUSION_RESULTS_v0.1.md](H4_AND_COLLUSION_RESULTS_v0.1.md). | **SUPPORTED** (weak single-turn AND strong multi-turn!) |
 | **H5 (Negligible Protocol Overhead)** | `< 5 ms/packet` | **`2.093 ms/packet`** (`0.03%` of LLM wall-clock); **`10,000`-packet CPU stress test:** `287.0 pkts/s`, **`p50 = 3.43 ms`**, **`p99 = 4.71 ms`**, `44.73 MB` peak, `40k` ledger + `10k` trace verified in `2.23 s` | **SUPPORTED** |
 

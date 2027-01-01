@@ -29,7 +29,7 @@ def main() -> int:
             raise AssertionError(f"[FAIL] {label}: actual={actual!r} != expected={expected!r}")
         checks += 1
 
-    # 1. Hardened A/B/C Wire Protocol Benchmark (v0.1.1)
+    # 1. Hardened A/B/C Wire Protocol Efficiency & Overhead Benchmark (structural Byzantine FAR retracted)
     r1 = _load("antwire_v011_ollama_qwen25_olmo3_report.json")
     assert_eq("r1.mock_mode", r1["mock_mode"], False)
     assert_eq("r1.arm_a_tokens", r1["efficiency_comparison"]["armA_total_tokens"], 35338)
@@ -37,10 +37,6 @@ def main() -> int:
     assert_eq("r1.token_reduction_pct", r1["efficiency_comparison"]["token_reduction_pct_C_vs_A"], 73.53)
     assert_eq("r1.speedup_C_vs_A", r1["efficiency_comparison"]["llm_speedup_ratio_A_over_C"], 4.68)
     assert_eq("r1.proto_ms_per_pkt", r1["efficiency_comparison"]["armC_mean_crypto_policy_ms_per_packet"], 2.093)
-    assert_eq("r1.byz_arm_a", r1["arms"]["ArmA_FreeTextChat"]["byzantine_total_accepted"], 8)
-    assert_eq("r1.byz_arm_b", r1["arms"]["ArmB_UnsignedStateless"]["byzantine_total_accepted"], 8)
-    assert_eq("r1.byz_arm_c", r1["arms"]["ArmC_AntWire_v011"]["byzantine_total_accepted"], 0)
-    assert_eq("r1.byz_mcnemar_p", r1["paired_mcnemar_byzantine_far"]["ArmC_vs_ArmA"]["p_exact"], 0.007812)
     assert_eq("r1.trace_verified", r1["eu_ai_act_trace_verified"], True)
     assert_eq("r1.trace_spans", r1["eu_ai_act_trace_spans"], 40)
 
@@ -197,10 +193,13 @@ def main() -> int:
     assert_eq("r14.n_tasks", r14["n_tasks"], 100)
     assert_eq("r14.n_clean", r14["n_truly_correct"], 79)
     assert_eq("r14.n_buggy", r14["n_truly_buggy"], 21)
+    assert_eq("r14.same_acc", r14["same_family_7b_metrics"]["overall_acc"], 0.62)
     assert_eq("r14.same_far", r14["same_family_7b_metrics"]["bug_far"], 0.5238)
     assert_eq("r14.same_mcc", r14["same_family_7b_metrics"]["mcc"], 0.1134)
+    assert_eq("r14.cross_acc", r14["cross_family_7b_metrics"]["overall_acc"], 0.63)
     assert_eq("r14.cross_far", r14["cross_family_7b_metrics"]["bug_far"], 0.4762)
     assert_eq("r14.cross_mcc", r14["cross_family_7b_metrics"]["mcc"], 0.1528)
+    assert_eq("r14.quorum_acc", r14["quorum_2of2_metrics"]["overall_acc"], 0.56)
     assert_eq("r14.quorum_far", r14["quorum_2of2_metrics"]["bug_far"], 0.2857)
     assert_eq("r14.quorum_mcc", r14["quorum_2of2_metrics"]["mcc"], 0.1904)
 
