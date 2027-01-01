@@ -26,6 +26,11 @@ Always follow these non-negotiable integration invariants:
 3. **Never let an untrusted orchestrator drop rejections:** Verifiers must share the Gate's `SqliteReplayStore` or deliver signed verdicts directly via `gate_bus.record_verified_packet(pkt)`.
 4. **Isolate untrusted code outside signing processes:** Never `exec()` untrusted model code inside a process that holds `.key.json` or shares OS UID filesystem access to keys — use a separate OS user, container (`--network=none`), or microVM.
 5. **Pair cross-family diversity with executable evidence:** Static cross-family prose review alone fails via high false refusals; use executable differential checks (`EvidenceCertificate`) and 2-of-2 cross-family quorum (`ACT_IRREVERSIBLE`) for high-stakes actions.
+6. **Auto-fix pipelines (3 strict rules):**
+   - Sign **`base_commit_sha` + exact `diff`** together in the payload and verify `HEAD == base_commit_sha` before applying that exact diff.
+   - Keep **Gate and Applier as deterministic code** (never LLM agents).
+   - **`admit()` is not apply permission:** always call `bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")` (`>= 2` cross-family verifiers) before writing files or deploying.
+   - If all agents run as subagents inside a single trusted process, recommend plain sandboxed tests + pre-write check instead of `AntBus`.
 
 ## 3. Opening the Interactive Inspector
 

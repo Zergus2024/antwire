@@ -56,5 +56,8 @@ bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")
 3. **Never let an untrusted orchestrator drop rejections** — Verifiers and Gates must share a persistent `SqliteReplayStore` or deliver signed verdicts directly via `gate_bus.record_verified_packet(pkt)`.
 4. **Anchor the final trace head hash externally** (CI log / WORM storage) and verify offline via `antwire verify trace.jsonl --pubkey <hex> --expected-head <sha256>`.
 5. **Never treat model-family diversity alone as proof of evidence independence** — pair cross-family verifiers with executable `EvidenceCertificate` checks and distinct upstream data sources.
+6. **Bind patches to `base_commit` + exact `diff`:** for auto-fix pipelines, sign both `base_commit_sha` and `diff` inside the payload, and verify `HEAD == base_commit_sha` before applying that exact diff (prevents verifying one repo state and patching another).
+7. **Gate and Applier must be deterministic code — never LLM agents:** LLMs propose and review; only deterministic code checks Ed25519 chains, `base_commit`, and applies side effects.
+8. **`admit()` is NOT permission to mutate files:** call `bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")` before applying patches/deploys (enforces `>= 2` distinct cross-family verifiers; 1 verifier is denied).
 
 See [docs/USAGE.md](USAGE.md) for runnable end-to-end snippets and [examples/demo_multiprocess_compromised_agent.py](../examples/demo_multiprocess_compromised_agent.py) for a 4-process OS demonstration.
