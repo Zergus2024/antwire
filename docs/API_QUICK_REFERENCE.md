@@ -43,7 +43,7 @@ kp = EnclaveKeyPair.generate(agent_id="ver_c1", role="VERIFIER", model_family="f
 kp.save_key("/secure/ver_c1.key.json")           # atomic 0o600 on POSIX; prefer KMS/HSM in prod
 kp = EnclaveKeyPair.load_key("/secure/ver_c1.key.json")
 
-reg = AgentKeyRegistry()
+reg = AgentKeyRegistry(root)
 reg.register(root.issue_identity(kp))
 identities_json = reg.export_identities_json()   # public-only; safe to distribute to all hosts
 reg = AgentKeyRegistry.load_identities_json("identities.json")

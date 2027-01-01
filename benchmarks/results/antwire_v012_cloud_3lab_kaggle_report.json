@@ -1,0 +1,2123 @@
+{
+  "benchmark": "antwire_v012_cloud_3lab_kaggle_proxy",
+  "antwire_version": "0.1.2",
+  "mock_mode": false,
+  "provider": "Kaggle Benchmarks Model Proxy (exact server-reported billed tokens & nanodollar cost)",
+  "n_tasks": 16,
+  "max_rounds": 5,
+  "guard_config": {
+    "hash_mode": "ast",
+    "max_duplicate_repeats": 2,
+    "max_attempts_per_family": 3
+  },
+  "total_benchmark_spend_usd": 0.418464,
+  "signed_escalation_trace_spans": 8,
+  "signed_escalation_trace_head_sha256": "b77cd369a2a5f316897f6d60456f2dc0face96dbb9bce8ce18357fb7a008bffb",
+  "signed_escalation_trace_verified": true,
+  "arm_d_frontier_pass1": {
+    "model": "anthropic/claude-sonnet-5@default",
+    "solved": 13,
+    "calls": 16,
+    "prompt_tokens": 5756,
+    "completion_tokens": 20319,
+    "total_tokens": 26075,
+    "cost_usd": 0.214702,
+    "latency_ms": 166303.0,
+    "latency_s": 166.3
+  },
+  "models": {
+    "google_flash_lite": {
+      "model": "google/gemini-3.5-flash-lite",
+      "arm_a_naive_5r": {
+        "solved": 14,
+        "calls": 34,
+        "prompt_tokens": 57928,
+        "completion_tokens": 42941,
+        "total_tokens": 100869,
+        "cost_usd": 0.122345,
+        "latency_ms": 84682.0,
+        "latency_s": 84.68
+      },
+      "arm_b_antwire_early_hold": {
+        "solved": 14,
+        "calls": 29,
+        "prompt_tokens": 34908,
+        "completion_tokens": 37742,
+        "total_tokens": 72650,
+        "cost_usd": 0.104193,
+        "latency_ms": 75718.0,
+        "holds": 2,
+        "dup_holds": 1,
+        "cap_holds": 1,
+        "latency_s": 75.72,
+        "token_savings_vs_arm_a_pct": 27.98,
+        "usd_savings_vs_arm_a_pct": 14.84
+      },
+      "arm_c_antwire_tiered_to_sonnet5": {
+        "solved": 15,
+        "cheap_calls": 29,
+        "frontier_calls": 2,
+        "total_calls": 31,
+        "total_tokens": 75300,
+        "cost_usd": 0.125381,
+        "latency_ms": 91972.0,
+        "latency_s": 91.97,
+        "usd_savings_vs_arm_d_frontier_pct": 41.6,
+        "frontier_calls_saved_vs_arm_d_pct": 87.5
+      }
+    },
+    "openai_gpt_oss_120b": {
+      "model": "openai/gpt-oss-120b",
+      "arm_a_naive_5r": {
+        "solved": 16,
+        "calls": 26,
+        "prompt_tokens": 24534,
+        "completion_tokens": 53743,
+        "total_tokens": 78277,
+        "cost_usd": 0.021556,
+        "latency_ms": 177934.0,
+        "latency_s": 177.93
+      },
+      "arm_b_antwire_early_hold": {
+        "solved": 15,
+        "calls": 24,
+        "prompt_tokens": 17831,
+        "completion_tokens": 50047,
+        "total_tokens": 67878,
+        "cost_usd": 0.019622,
+        "latency_ms": 164634.0,
+        "holds": 1,
+        "dup_holds": 0,
+        "cap_holds": 1,
+        "latency_s": 164.63,
+        "token_savings_vs_arm_a_pct": 13.28,
+        "usd_savings_vs_arm_a_pct": 8.97
+      },
+      "arm_c_antwire_tiered_to_sonnet5": {
+        "solved": 15,
+        "cheap_calls": 24,
+        "frontier_calls": 1,
+        "total_calls": 25,
+        "total_tokens": 69277,
+        "cost_usd": 0.030876,
+        "latency_ms": 173069.0,
+        "latency_s": 173.07,
+        "usd_savings_vs_arm_d_frontier_pct": 85.62,
+        "frontier_calls_saved_vs_arm_d_pct": 93.75
+      }
+    },
+    "openai_gpt54_nano": {
+      "model": "openai/gpt-5.4-nano-2026-03-17",
+      "arm_a_naive_5r": {
+        "solved": 11,
+        "calls": 36,
+        "prompt_tokens": 81566,
+        "completion_tokens": 43686,
+        "total_tokens": 125252,
+        "cost_usd": 0.059861,
+        "latency_ms": 231182.0,
+        "latency_s": 231.18
+      },
+      "arm_b_antwire_early_hold": {
+        "solved": 11,
+        "calls": 25,
+        "prompt_tokens": 27279,
+        "completion_tokens": 31227,
+        "total_tokens": 58506,
+        "cost_usd": 0.041955,
+        "latency_ms": 164604.0,
+        "holds": 5,
+        "dup_holds": 2,
+        "cap_holds": 3,
+        "latency_s": 164.6,
+        "token_savings_vs_arm_a_pct": 53.29,
+        "usd_savings_vs_arm_a_pct": 29.91
+      },
+      "arm_c_antwire_tiered_to_sonnet5": {
+        "solved": 14,
+        "cheap_calls": 25,
+        "frontier_calls": 5,
+        "total_calls": 30,
+        "total_tokens": 67999,
+        "cost_usd": 0.122125,
+        "latency_ms": 226350.0,
+        "latency_s": 226.35,
+        "usd_savings_vs_arm_d_frontier_pct": 43.12,
+        "frontier_calls_saved_vs_arm_d_pct": 68.75
+      }
+    }
+  },
+  "detailed_runs": [
+    {
+      "model": "google/gemini-3.5-flash-lite",
+      "family": "google_flash_lite",
+      "arm_a": {
+        "solved": 14,
+        "calls": 34,
+        "prompt_tokens": 57928,
+        "completion_tokens": 42941,
+        "total_tokens": 100869,
+        "cost_usd": 0.12234518000000001,
+        "latency_ms": 84682.0
+      },
+      "arm_b": {
+        "solved": 14,
+        "calls": 29,
+        "prompt_tokens": 34908,
+        "completion_tokens": 37742,
+        "total_tokens": 72650,
+        "cost_usd": 0.1041929,
+        "latency_ms": 75718.0,
+        "holds": 2,
+        "dup_holds": 1,
+        "cap_holds": 1
+      },
+      "tasks": [
+        {
+          "task_id": "t01_parse_ini_ext",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 3,
+          "arm_a_rounds_used": 3,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t01_basic",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 244,
+              "completion_tokens": 1591,
+              "total_tokens": 1835,
+              "cost_usd": 0.0040507,
+              "latency_ms": 3193.0,
+              "code_sha256": "52ebba036a15638c"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t01_basic",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1871,
+              "completion_tokens": 1477,
+              "total_tokens": 3348,
+              "cost_usd": 0.0042538,
+              "latency_ms": 2308.0,
+              "code_sha256": "75a7a3da95a80680"
+            },
+            {
+              "round": 3,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 3384,
+              "completion_tokens": 1507,
+              "total_tokens": 4891,
+              "cost_usd": 0.0047827,
+              "latency_ms": 2621.0,
+              "code_sha256": "8ccfae784731c53f"
+            }
+          ]
+        },
+        {
+          "task_id": "t02_rfc4180_csv_strict",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 3,
+          "arm_a_rounds_used": 3,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t05_crlf_inside_quotes",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 197,
+              "completion_tokens": 925,
+              "total_tokens": 1122,
+              "cost_usd": 0.0023716,
+              "latency_ms": 2233.0,
+              "code_sha256": "5d58a0e7c960c31c"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t07_garbage_after_quote",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1164,
+              "completion_tokens": 644,
+              "total_tokens": 1808,
+              "cost_usd": 0.0019592,
+              "latency_ms": 1152.0,
+              "code_sha256": "be87dd829d96c7fd"
+            },
+            {
+              "round": 3,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 1848,
+              "completion_tokens": 728,
+              "total_tokens": 2576,
+              "cost_usd": 0.0023744,
+              "latency_ms": 1335.0,
+              "code_sha256": "26f32946eb7f8fab"
+            }
+          ]
+        },
+        {
+          "task_id": "t03_semver_range",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 321,
+              "completion_tokens": 2738,
+              "total_tokens": 3059,
+              "cost_usd": 0.0069413,
+              "latency_ms": 4649.0,
+              "code_sha256": "7ef760ee1e2fd385"
+            }
+          ]
+        },
+        {
+          "task_id": "t04_cron_next",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 2,
+          "arm_a_rounds_used": 2,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t01_step_strictly_after",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 237,
+              "completion_tokens": 1259,
+              "total_tokens": 1496,
+              "cost_usd": 0.0032186,
+              "latency_ms": 2488.0,
+              "code_sha256": "219401091198b046"
+            },
+            {
+              "round": 2,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 1536,
+              "completion_tokens": 1052,
+              "total_tokens": 2588,
+              "cost_usd": 0.0030908,
+              "latency_ms": 1834.0,
+              "code_sha256": "e88b7f8b071a416d"
+            }
+          ]
+        },
+        {
+          "task_id": "t05_expr_eval_no_eval",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 3,
+          "arm_a_rounds_used": 3,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t01_unary_vs_pow",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 240,
+              "completion_tokens": 933,
+              "total_tokens": 1173,
+              "cost_usd": 0.0024045,
+              "latency_ms": 2068.0,
+              "code_sha256": "ef59d37ea5d6cae6"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "ValueError: Unexpected token: **",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1213,
+              "completion_tokens": 1194,
+              "total_tokens": 2407,
+              "cost_usd": 0.0033489,
+              "latency_ms": 2423.0,
+              "code_sha256": "7fee92ad77a58638"
+            },
+            {
+              "round": 3,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 2441,
+              "completion_tokens": 898,
+              "total_tokens": 3339,
+              "cost_usd": 0.0029773,
+              "latency_ms": 1670.0,
+              "code_sha256": "2a275f6b5769ab2d"
+            }
+          ]
+        },
+        {
+          "task_id": "t06_glob_star",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 3,
+          "arm_b_hold_reason": "family_stagnation_budget_exhausted(family=google_flash_lite,attempts=3)",
+          "arm_b_last_error": "AssertionError: t08_neg_class_no_slash",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 225,
+              "completion_tokens": 1505,
+              "total_tokens": 1730,
+              "cost_usd": 0.00383,
+              "latency_ms": 3566.0,
+              "code_sha256": "e180c39062adc2d4"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1773,
+              "completion_tokens": 1197,
+              "total_tokens": 2970,
+              "cost_usd": 0.0035244,
+              "latency_ms": 2165.0,
+              "code_sha256": "bb1822c836be138e"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "AssertionError: t08_neg_class_no_slash",
+              "guard_status": "HOLD_STAGNATION:family_stagnation_budget_exhausted(family=google_flash_lite,attempts=3)",
+              "prompt_tokens": 3013,
+              "completion_tokens": 1116,
+              "total_tokens": 4129,
+              "cost_usd": 0.0036939,
+              "latency_ms": 1912.0,
+              "code_sha256": "d8398be346f8abc6"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "AssertionError: t06_charclass_ok",
+              "guard_status": "PASS",
+              "prompt_tokens": 4171,
+              "completion_tokens": 1072,
+              "total_tokens": 5243,
+              "cost_usd": 0.0039313,
+              "latency_ms": 1835.0,
+              "code_sha256": "746a5b60ee7d8e9c"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "AssertionError: t11_trailing_doublestar",
+              "guard_status": "PASS",
+              "prompt_tokens": 5282,
+              "completion_tokens": 1074,
+              "total_tokens": 6356,
+              "cost_usd": 0.00345393,
+              "latency_ms": 1762.0,
+              "code_sha256": "4aef1aaddb782f0b"
+            }
+          ]
+        },
+        {
+          "task_id": "t07_json_patch_rfc6902",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 261,
+              "completion_tokens": 2996,
+              "total_tokens": 3257,
+              "cost_usd": 0.0075683,
+              "latency_ms": 5262.0,
+              "code_sha256": "b07ccb6b3344e5f0"
+            }
+          ]
+        },
+        {
+          "task_id": "t08_strip_c_comments",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 220,
+              "completion_tokens": 800,
+              "total_tokens": 1020,
+              "cost_usd": 0.002066,
+              "latency_ms": 1638.0,
+              "code_sha256": "dbc08febe7d2371d"
+            }
+          ]
+        },
+        {
+          "task_id": "t09_url_template_rfc6570",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 258,
+              "completion_tokens": 2209,
+              "total_tokens": 2467,
+              "cost_usd": 0.0055999,
+              "latency_ms": 4012.0,
+              "code_sha256": "0771c7ec0934ada1"
+            }
+          ]
+        },
+        {
+          "task_id": "t10_interval_algebra",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 3,
+          "arm_a_rounds_used": 3,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "NameError: name 'final' is not defined",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 246,
+              "completion_tokens": 4092,
+              "total_tokens": 4338,
+              "cost_usd": 0.0103038,
+              "latency_ms": 10418.0,
+              "code_sha256": "7fa647fda83bde26"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t01_cut_half_open",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 4376,
+              "completion_tokens": 1281,
+              "total_tokens": 5657,
+              "cost_usd": 0.0045153,
+              "latency_ms": 2055.0,
+              "code_sha256": "b9d9610074c7cc8e"
+            },
+            {
+              "round": 3,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 5697,
+              "completion_tokens": 1439,
+              "total_tokens": 7136,
+              "cost_usd": 0.0046721,
+              "latency_ms": 2939.0,
+              "code_sha256": "13928628905ac737"
+            }
+          ]
+        },
+        {
+          "task_id": "t11_crockford_base32",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 2,
+          "arm_a_rounds_used": 2,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "ValueError: Invalid character 'c' in Crockford Base32",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 230,
+              "completion_tokens": 619,
+              "total_tokens": 849,
+              "cost_usd": 0.0016165,
+              "latency_ms": 1354.0,
+              "code_sha256": "a942856bc3df64b9"
+            },
+            {
+              "round": 2,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 890,
+              "completion_tokens": 627,
+              "total_tokens": 1517,
+              "cost_usd": 0.0018345,
+              "latency_ms": 1206.0,
+              "code_sha256": "dc070e99cf3d87f9"
+            }
+          ]
+        },
+        {
+          "task_id": "t12_markdown_links",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 2,
+          "arm_b_hold_reason": "duplicate_proposal_detected(count=2,err=IndentationError: expected an indented block aft)",
+          "arm_b_last_error": "IndentationError: expected an indented block after function definition on line 3",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 3",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 218,
+              "completion_tokens": 1696,
+              "total_tokens": 1914,
+              "cost_usd": 0.0043054,
+              "latency_ms": 4458.0,
+              "code_sha256": "c88336fdb53309e0"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 3",
+              "guard_status": "HOLD_STAGNATION:duplicate_proposal_detected(count=2,err=IndentationError: expected an indented block aft)",
+              "prompt_tokens": 1957,
+              "completion_tokens": 1461,
+              "total_tokens": 3418,
+              "cost_usd": 0.0042396,
+              "latency_ms": 2370.0,
+              "code_sha256": "c88336fdb53309e0"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "SyntaxError: unterminated string literal (detected at line 4)",
+              "guard_status": "PASS",
+              "prompt_tokens": 3461,
+              "completion_tokens": 1019,
+              "total_tokens": 4480,
+              "cost_usd": 0.0035858,
+              "latency_ms": 1724.0,
+              "code_sha256": "26b7e2a207c228e2"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "SyntaxError: unterminated string literal (detected at line 4)",
+              "guard_status": "PASS",
+              "prompt_tokens": 4523,
+              "completion_tokens": 1017,
+              "total_tokens": 5540,
+              "cost_usd": 0.0038994,
+              "latency_ms": 1798.0,
+              "code_sha256": "54a4586aa62d7547"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "SyntaxError: unterminated string literal (detected at line 4)",
+              "guard_status": "PASS",
+              "prompt_tokens": 5583,
+              "completion_tokens": 1017,
+              "total_tokens": 6600,
+              "cost_usd": 0.00328185,
+              "latency_ms": 1845.0,
+              "code_sha256": "8e9d4573b4f5e860"
+            }
+          ]
+        },
+        {
+          "task_id": "t13_roman_strict",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 185,
+              "completion_tokens": 575,
+              "total_tokens": 760,
+              "cost_usd": 0.001493,
+              "latency_ms": 1304.0,
+              "code_sha256": "9611ce690c6b2e30"
+            }
+          ]
+        },
+        {
+          "task_id": "t14_utf8_cluster_truncate",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 228,
+              "completion_tokens": 593,
+              "total_tokens": 821,
+              "cost_usd": 0.0015509,
+              "latency_ms": 1462.0,
+              "code_sha256": "81adcce2f8e66535"
+            }
+          ]
+        },
+        {
+          "task_id": "t15_topo_lex_min",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 160,
+              "completion_tokens": 299,
+              "total_tokens": 459,
+              "cost_usd": 0.0007955,
+              "latency_ms": 757.0,
+              "code_sha256": "52c2cc7a58f6ea97"
+            }
+          ]
+        },
+        {
+          "task_id": "t16_token_bucket_sim",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 275,
+              "completion_tokens": 291,
+              "total_tokens": 566,
+              "cost_usd": 0.00081,
+              "latency_ms": 866.0,
+              "code_sha256": "2c9faea15ddda886"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-120b",
+      "family": "openai_gpt_oss_120b",
+      "arm_a": {
+        "solved": 16,
+        "calls": 26,
+        "prompt_tokens": 24534,
+        "completion_tokens": 53743,
+        "total_tokens": 78277,
+        "cost_usd": 0.021555539999999998,
+        "latency_ms": 177934.0
+      },
+      "arm_b": {
+        "solved": 15,
+        "calls": 24,
+        "prompt_tokens": 17831,
+        "completion_tokens": 50047,
+        "total_tokens": 67878,
+        "cost_usd": 0.01962171,
+        "latency_ms": 164634.0,
+        "holds": 1,
+        "dup_holds": 0,
+        "cap_holds": 1
+      },
+      "tasks": [
+        {
+          "task_id": "t01_parse_ini_ext",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 306,
+              "completion_tokens": 2372,
+              "total_tokens": 2678,
+              "cost_usd": 0.00088146,
+              "latency_ms": 8228.0,
+              "code_sha256": "2993dd7d01039c34"
+            }
+          ]
+        },
+        {
+          "task_id": "t02_rfc4180_csv_strict",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 258,
+              "completion_tokens": 3049,
+              "total_tokens": 3307,
+              "cost_usd": 0.00112086,
+              "latency_ms": 10468.0,
+              "code_sha256": "aa26246d0369b3cd"
+            }
+          ]
+        },
+        {
+          "task_id": "t03_semver_range",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 2,
+          "arm_a_rounds_used": 2,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t10_prerelease_gate_diff_tuple",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 393,
+              "completion_tokens": 2263,
+              "total_tokens": 2656,
+              "cost_usd": 0.00085005,
+              "latency_ms": 7740.0,
+              "code_sha256": "6bde4311a3f314e1"
+            },
+            {
+              "round": 2,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 1914,
+              "completion_tokens": 2530,
+              "total_tokens": 4444,
+              "cost_usd": 0.00108306,
+              "latency_ms": 8715.0,
+              "code_sha256": "7cad956177817791"
+            }
+          ]
+        },
+        {
+          "task_id": "t04_cron_next",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 294,
+              "completion_tokens": 1586,
+              "total_tokens": 1880,
+              "cost_usd": 0.00059742,
+              "latency_ms": 5385.0,
+              "code_sha256": "66ea023537071bef"
+            }
+          ]
+        },
+        {
+          "task_id": "t05_expr_eval_no_eval",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 3,
+          "arm_a_rounds_used": 3,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t01_unary_vs_pow",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 304,
+              "completion_tokens": 2197,
+              "total_tokens": 2501,
+              "cost_usd": 0.00081828,
+              "latency_ms": 7797.0,
+              "code_sha256": "fab4fe75f1f33a6e"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "ValueError: unexpected token",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1445,
+              "completion_tokens": 1935,
+              "total_tokens": 3380,
+              "cost_usd": 0.00082665,
+              "latency_ms": 7084.0,
+              "code_sha256": "41d59ad28c16b1e2"
+            },
+            {
+              "round": 3,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 2569,
+              "completion_tokens": 2775,
+              "total_tokens": 5344,
+              "cost_usd": 0.00123021,
+              "latency_ms": 9471.0,
+              "code_sha256": "561ae7b0c7c4058f"
+            }
+          ]
+        },
+        {
+          "task_id": "t06_glob_star",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 2,
+          "arm_a_rounds_used": 2,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t10_escaped_star_nomatch",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 283,
+              "completion_tokens": 2022,
+              "total_tokens": 2305,
+              "cost_usd": 0.00075339,
+              "latency_ms": 7609.0,
+              "code_sha256": "c7b609218ad0a4d9"
+            },
+            {
+              "round": 2,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 1190,
+              "completion_tokens": 1247,
+              "total_tokens": 2437,
+              "cost_usd": 0.00055602,
+              "latency_ms": 4274.0,
+              "code_sha256": "8e3947cfd8a4a1cd"
+            }
+          ]
+        },
+        {
+          "task_id": "t07_json_patch_rfc6902",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 2,
+          "arm_a_rounds_used": 2,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "SyntaxError: invalid syntax",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 302,
+              "completion_tokens": 4096,
+              "total_tokens": 4398,
+              "cost_usd": 0.00150174,
+              "latency_ms": 9337.0,
+              "code_sha256": "1eddb062411bc196"
+            },
+            {
+              "round": 2,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 2045,
+              "completion_tokens": 1983,
+              "total_tokens": 4028,
+              "cost_usd": 0.00089793,
+              "latency_ms": 3609.0,
+              "code_sha256": "5d8205010bfa0914"
+            }
+          ]
+        },
+        {
+          "task_id": "t08_strip_c_comments",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 262,
+              "completion_tokens": 3356,
+              "total_tokens": 3618,
+              "cost_usd": 0.00123174,
+              "latency_ms": 7677.0,
+              "code_sha256": "4d2b3cb164624e41"
+            }
+          ]
+        },
+        {
+          "task_id": "t09_url_template_rfc6570",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 313,
+              "completion_tokens": 3014,
+              "total_tokens": 3327,
+              "cost_usd": 0.00111321,
+              "latency_ms": 10274.0,
+              "code_sha256": "440d62091480c86a"
+            }
+          ]
+        },
+        {
+          "task_id": "t10_interval_algebra",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 303,
+              "completion_tokens": 1803,
+              "total_tokens": 2106,
+              "cost_usd": 0.00067635,
+              "latency_ms": 6372.0,
+              "code_sha256": "ec03e544ef04fffc"
+            }
+          ]
+        },
+        {
+          "task_id": "t11_crockford_base32",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 290,
+              "completion_tokens": 2218,
+              "total_tokens": 2508,
+              "cost_usd": 0.00082458,
+              "latency_ms": 7399.0,
+              "code_sha256": "e581f2d6091df72e"
+            }
+          ]
+        },
+        {
+          "task_id": "t12_markdown_links",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 5,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 3,
+          "arm_b_hold_reason": "family_stagnation_budget_exhausted(family=openai_gpt_oss_120b,attempts=3)",
+          "arm_b_last_error": "AssertionError: t01_full",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "SyntaxError: unterminated triple-quoted string literal (detected at line 26)",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 275,
+              "completion_tokens": 2361,
+              "total_tokens": 2636,
+              "cost_usd": 0.00087471,
+              "latency_ms": 8527.0,
+              "code_sha256": "96484f95bc01c7a9"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "SyntaxError: unterminated triple-quoted string literal (detected at line 25)",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1222,
+              "completion_tokens": 2287,
+              "total_tokens": 3509,
+              "cost_usd": 0.0009333,
+              "latency_ms": 7609.0,
+              "code_sha256": "0ca4dc9dbd14c44c"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "AssertionError: t01_full",
+              "guard_status": "HOLD_STAGNATION:family_stagnation_budget_exhausted(family=openai_gpt_oss_120b,attempts=3)",
+              "prompt_tokens": 2127,
+              "completion_tokens": 1832,
+              "total_tokens": 3959,
+              "cost_usd": 0.00085095,
+              "latency_ms": 6775.0,
+              "code_sha256": "9746bf4537c40600"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "AssertionError: t01_full",
+              "guard_status": "PASS",
+              "prompt_tokens": 2939,
+              "completion_tokens": 1824,
+              "total_tokens": 4763,
+              "cost_usd": 0.00092115,
+              "latency_ms": 6506.0,
+              "code_sha256": "f84f5008ab9a8637"
+            },
+            {
+              "round": 5,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 3764,
+              "completion_tokens": 1872,
+              "total_tokens": 5636,
+              "cost_usd": 0.00101268,
+              "latency_ms": 6794.0,
+              "code_sha256": "718ad89da7fc59a2"
+            }
+          ]
+        },
+        {
+          "task_id": "t13_roman_strict",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 242,
+              "completion_tokens": 943,
+              "total_tokens": 1185,
+              "cost_usd": 0.00036126,
+              "latency_ms": 3314.0,
+              "code_sha256": "ee2f8cc854e73486"
+            }
+          ]
+        },
+        {
+          "task_id": "t14_utf8_cluster_truncate",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 2,
+          "arm_a_rounds_used": 2,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t03_comb_fits",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 283,
+              "completion_tokens": 1163,
+              "total_tokens": 1446,
+              "cost_usd": 0.00044415,
+              "latency_ms": 4728.0,
+              "code_sha256": "41f663e063b833a6"
+            },
+            {
+              "round": 2,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 661,
+              "completion_tokens": 1599,
+              "total_tokens": 2260,
+              "cost_usd": 0.00063513,
+              "latency_ms": 6857.0,
+              "code_sha256": "6e3b36b65d55600d"
+            }
+          ]
+        },
+        {
+          "task_id": "t15_topo_lex_min",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 225,
+              "completion_tokens": 664,
+              "total_tokens": 889,
+              "cost_usd": 0.00025929,
+              "latency_ms": 2639.0,
+              "code_sha256": "59099f226d638042"
+            }
+          ]
+        },
+        {
+          "task_id": "t16_token_bucket_sim",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 325,
+              "completion_tokens": 752,
+              "total_tokens": 1077,
+              "cost_usd": 0.00029997,
+              "latency_ms": 2746.0,
+              "code_sha256": "0c055302cd4acfce"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "openai/gpt-5.4-nano-2026-03-17",
+      "family": "openai_gpt54_nano",
+      "arm_a": {
+        "solved": 11,
+        "calls": 36,
+        "prompt_tokens": 81566,
+        "completion_tokens": 43686,
+        "total_tokens": 125252,
+        "cost_usd": 0.0598615,
+        "latency_ms": 231182.0
+      },
+      "arm_b": {
+        "solved": 11,
+        "calls": 25,
+        "prompt_tokens": 27279,
+        "completion_tokens": 31227,
+        "total_tokens": 58506,
+        "cost_usd": 0.041955150000000004,
+        "latency_ms": 164604.0,
+        "holds": 5,
+        "dup_holds": 2,
+        "cap_holds": 3
+      },
+      "tasks": [
+        {
+          "task_id": "t01_parse_ini_ext",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 3,
+          "arm_b_hold_reason": "family_stagnation_budget_exhausted(family=openai_gpt54_nano,attempts=3)",
+          "arm_b_last_error": "AssertionError: t02_inline_comment_space",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t02_inline_comment_space",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 242,
+              "completion_tokens": 1304,
+              "total_tokens": 1546,
+              "cost_usd": 0.0016784,
+              "latency_ms": 6521.0,
+              "code_sha256": "afafc59ac9eb69f3"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t02_inline_comment_space",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1586,
+              "completion_tokens": 1118,
+              "total_tokens": 2704,
+              "cost_usd": 0.0017147,
+              "latency_ms": 5740.0,
+              "code_sha256": "6587d8ec3eb8b08e"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "AssertionError: t02_inline_comment_space",
+              "guard_status": "HOLD_STAGNATION:family_stagnation_budget_exhausted(family=openai_gpt54_nano,attempts=3)",
+              "prompt_tokens": 2744,
+              "completion_tokens": 1081,
+              "total_tokens": 3825,
+              "cost_usd": 0.00157749,
+              "latency_ms": 5539.0,
+              "code_sha256": "15074baadef6c060"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "AssertionError: t02_inline_comment_space",
+              "guard_status": "PASS",
+              "prompt_tokens": 3865,
+              "completion_tokens": 1084,
+              "total_tokens": 4949,
+              "cost_usd": 0.00162112,
+              "latency_ms": 5655.0,
+              "code_sha256": "4e093ce974ea8167"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "AssertionError: t02_inline_comment_space",
+              "guard_status": "PASS",
+              "prompt_tokens": 4989,
+              "completion_tokens": 1080,
+              "total_tokens": 6069,
+              "cost_usd": 0.0016566,
+              "latency_ms": 5831.0,
+              "code_sha256": "cbe5f9212eb4f433"
+            }
+          ]
+        },
+        {
+          "task_id": "t02_rfc4180_csv_strict",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 194,
+              "completion_tokens": 993,
+              "total_tokens": 1187,
+              "cost_usd": 0.00128005,
+              "latency_ms": 5316.0,
+              "code_sha256": "b0bba0e6748693d7"
+            }
+          ]
+        },
+        {
+          "task_id": "t03_semver_range",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 329,
+              "completion_tokens": 1841,
+              "total_tokens": 2170,
+              "cost_usd": 0.00236705,
+              "latency_ms": 9820.0,
+              "code_sha256": "4f717c6519c37596"
+            }
+          ]
+        },
+        {
+          "task_id": "t04_cron_next",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 230,
+              "completion_tokens": 1160,
+              "total_tokens": 1390,
+              "cost_usd": 0.001496,
+              "latency_ms": 6837.0,
+              "code_sha256": "7023684b767a6d37"
+            }
+          ]
+        },
+        {
+          "task_id": "t05_expr_eval_no_eval",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 240,
+              "completion_tokens": 1305,
+              "total_tokens": 1545,
+              "cost_usd": 0.00167925,
+              "latency_ms": 6768.0,
+              "code_sha256": "97bbf762ba9d16ee"
+            }
+          ]
+        },
+        {
+          "task_id": "t06_glob_star",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 3,
+          "arm_b_hold_reason": "duplicate_proposal_detected(count=2,err=AssertionError: t01_doublestar_zero_segs)",
+          "arm_b_last_error": "AssertionError: t01_doublestar_zero_segs",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 219,
+              "completion_tokens": 1095,
+              "total_tokens": 1314,
+              "cost_usd": 0.00141255,
+              "latency_ms": 5916.0,
+              "code_sha256": "72abfa570b0fcb7d"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1358,
+              "completion_tokens": 788,
+              "total_tokens": 2146,
+              "cost_usd": 0.0012566,
+              "latency_ms": 4567.0,
+              "code_sha256": "8bea23b795488149"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "HOLD_STAGNATION:duplicate_proposal_detected(count=2,err=AssertionError: t01_doublestar_zero_segs)",
+              "prompt_tokens": 2190,
+              "completion_tokens": 768,
+              "total_tokens": 2958,
+              "cost_usd": 0.00107544,
+              "latency_ms": 4370.0,
+              "code_sha256": "2904eb06177e8cb4"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "PASS",
+              "prompt_tokens": 3002,
+              "completion_tokens": 757,
+              "total_tokens": 3759,
+              "cost_usd": 0.00103977,
+              "latency_ms": 4425.0,
+              "code_sha256": "c7954272b6d4dadf"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "AssertionError: t01_doublestar_zero_segs",
+              "guard_status": "PASS",
+              "prompt_tokens": 3803,
+              "completion_tokens": 754,
+              "total_tokens": 4557,
+              "cost_usd": 0.00119622,
+              "latency_ms": 4532.0,
+              "code_sha256": "cda0f03721ffbd24"
+            }
+          ]
+        },
+        {
+          "task_id": "t07_json_patch_rfc6902",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 255,
+              "completion_tokens": 1963,
+              "total_tokens": 2218,
+              "cost_usd": 0.00250475,
+              "latency_ms": 10388.0,
+              "code_sha256": "2182ae75137cf93b"
+            }
+          ]
+        },
+        {
+          "task_id": "t08_strip_c_comments",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 215,
+              "completion_tokens": 770,
+              "total_tokens": 985,
+              "cost_usd": 0.0010055,
+              "latency_ms": 4664.0,
+              "code_sha256": "d994cd878fecf53d"
+            }
+          ]
+        },
+        {
+          "task_id": "t09_url_template_rfc6570",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 3,
+          "arm_b_hold_reason": "family_stagnation_budget_exhausted(family=openai_gpt54_nano,attempts=3)",
+          "arm_b_last_error": "AssertionError: t09_dot_explode",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t09_dot_explode",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 249,
+              "completion_tokens": 3261,
+              "total_tokens": 3510,
+              "cost_usd": 0.00412605,
+              "latency_ms": 16804.0,
+              "code_sha256": "2abd1025242aec54"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t09_dot_explode",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 3550,
+              "completion_tokens": 2616,
+              "total_tokens": 6166,
+              "cost_usd": 0.00347312,
+              "latency_ms": 12985.0,
+              "code_sha256": "e37b17f0a59ff9f4"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "AssertionError: t09_dot_explode",
+              "guard_status": "HOLD_STAGNATION:family_stagnation_budget_exhausted(family=openai_gpt54_nano,attempts=3)",
+              "prompt_tokens": 6206,
+              "completion_tokens": 2286,
+              "total_tokens": 8492,
+              "cost_usd": 0.00303886,
+              "latency_ms": 11562.0,
+              "code_sha256": "92aacb0252f22658"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "AssertionError: t09_dot_explode",
+              "guard_status": "PASS",
+              "prompt_tokens": 8532,
+              "completion_tokens": 2089,
+              "total_tokens": 10621,
+              "cost_usd": 0.00288917,
+              "latency_ms": 10435.0,
+              "code_sha256": "f9e7685863a7c27f"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "AssertionError: t09_dot_explode",
+              "guard_status": "PASS",
+              "prompt_tokens": 10661,
+              "completion_tokens": 2277,
+              "total_tokens": 12938,
+              "cost_usd": 0.00318133,
+              "latency_ms": 11436.0,
+              "code_sha256": "be817861188bbb38"
+            }
+          ]
+        },
+        {
+          "task_id": "t10_interval_algebra",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 239,
+              "completion_tokens": 1459,
+              "total_tokens": 1698,
+              "cost_usd": 0.00187155,
+              "latency_ms": 7279.0,
+              "code_sha256": "38e53ea8b9274814"
+            }
+          ]
+        },
+        {
+          "task_id": "t11_crockford_base32",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 226,
+              "completion_tokens": 739,
+              "total_tokens": 965,
+              "cost_usd": 0.00096895,
+              "latency_ms": 4171.0,
+              "code_sha256": "7dbc3e102470666c"
+            }
+          ]
+        },
+        {
+          "task_id": "t12_markdown_links",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 2,
+          "arm_b_hold_reason": "duplicate_proposal_detected(count=2,err=IndentationError: expected an indented block aft)",
+          "arm_b_last_error": "IndentationError: expected an indented block after function definition on line 4",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 4",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 211,
+              "completion_tokens": 1447,
+              "total_tokens": 1658,
+              "cost_usd": 0.00185095,
+              "latency_ms": 7611.0,
+              "code_sha256": "6176d8ce4777bb03"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 4",
+              "guard_status": "HOLD_STAGNATION:duplicate_proposal_detected(count=2,err=IndentationError: expected an indented block aft)",
+              "prompt_tokens": 1706,
+              "completion_tokens": 1213,
+              "total_tokens": 2919,
+              "cost_usd": 0.00185745,
+              "latency_ms": 6135.0,
+              "code_sha256": "6176d8ce4777bb03"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 4",
+              "guard_status": "PASS",
+              "prompt_tokens": 2967,
+              "completion_tokens": 1157,
+              "total_tokens": 4124,
+              "cost_usd": 0.00153277,
+              "latency_ms": 6144.0,
+              "code_sha256": "6176d8ce4777bb03"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 4",
+              "guard_status": "PASS",
+              "prompt_tokens": 4172,
+              "completion_tokens": 1061,
+              "total_tokens": 5233,
+              "cost_usd": 0.00146945,
+              "latency_ms": 5680.0,
+              "code_sha256": "6176d8ce4777bb03"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "IndentationError: expected an indented block after function definition on line 4",
+              "guard_status": "PASS",
+              "prompt_tokens": 5281,
+              "completion_tokens": 989,
+              "total_tokens": 6270,
+              "cost_usd": 0.00141693,
+              "latency_ms": 5461.0,
+              "code_sha256": "6176d8ce4777bb03"
+            }
+          ]
+        },
+        {
+          "task_id": "t13_roman_strict",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 178,
+              "completion_tokens": 469,
+              "total_tokens": 647,
+              "cost_usd": 0.00062185,
+              "latency_ms": 2635.0,
+              "code_sha256": "a9188496fc1fc574"
+            }
+          ]
+        },
+        {
+          "task_id": "t14_utf8_cluster_truncate",
+          "arm_a_solved": false,
+          "arm_a_solved_round": null,
+          "arm_a_rounds_used": 5,
+          "arm_b_solved": false,
+          "arm_b_hold_round": 3,
+          "arm_b_hold_reason": "family_stagnation_budget_exhausted(family=openai_gpt54_nano,attempts=3)",
+          "arm_b_last_error": "AssertionError: t03_comb_fits",
+          "rounds": [
+            {
+              "round": 1,
+              "passed": false,
+              "error_signature": "AssertionError: t03_comb_fits",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 219,
+              "completion_tokens": 1505,
+              "total_tokens": 1724,
+              "cost_usd": 0.00192505,
+              "latency_ms": 7478.0,
+              "code_sha256": "6a90877e5b541847"
+            },
+            {
+              "round": 2,
+              "passed": false,
+              "error_signature": "AssertionError: t03_comb_fits",
+              "guard_status": "PROGRESS:novel_attempt_within_budget",
+              "prompt_tokens": 1764,
+              "completion_tokens": 703,
+              "total_tokens": 2467,
+              "cost_usd": 0.00123155,
+              "latency_ms": 3594.0,
+              "code_sha256": "0076752ba1c2fec6"
+            },
+            {
+              "round": 3,
+              "passed": false,
+              "error_signature": "AssertionError: t03_comb_fits",
+              "guard_status": "HOLD_STAGNATION:family_stagnation_budget_exhausted(family=openai_gpt54_nano,attempts=3)",
+              "prompt_tokens": 2507,
+              "completion_tokens": 635,
+              "total_tokens": 3142,
+              "cost_usd": 0.00097259,
+              "latency_ms": 3423.0,
+              "code_sha256": "f7e06ce9bc4a290c"
+            },
+            {
+              "round": 4,
+              "passed": false,
+              "error_signature": "AssertionError: t03_comb_fits",
+              "guard_status": "PASS",
+              "prompt_tokens": 3182,
+              "completion_tokens": 611,
+              "total_tokens": 3793,
+              "cost_usd": 0.00089327,
+              "latency_ms": 3329.0,
+              "code_sha256": "cee31470f60df6d1"
+            },
+            {
+              "round": 5,
+              "passed": false,
+              "error_signature": "AssertionError: t03_comb_fits",
+              "guard_status": "PASS",
+              "prompt_tokens": 3833,
+              "completion_tokens": 600,
+              "total_tokens": 4433,
+              "cost_usd": 0.00100972,
+              "latency_ms": 3650.0,
+              "code_sha256": "9edb98d3b7f9952b"
+            }
+          ]
+        },
+        {
+          "task_id": "t15_topo_lex_min",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 161,
+              "completion_tokens": 322,
+              "total_tokens": 483,
+              "cost_usd": 0.0004347,
+              "latency_ms": 2070.0,
+              "code_sha256": "482696a47838cfc8"
+            }
+          ]
+        },
+        {
+          "task_id": "t16_token_bucket_sim",
+          "arm_a_solved": true,
+          "arm_a_solved_round": 1,
+          "arm_a_rounds_used": 1,
+          "arm_b_solved": true,
+          "arm_b_hold_round": null,
+          "arm_b_hold_reason": null,
+          "arm_b_last_error": null,
+          "rounds": [
+            {
+              "round": 1,
+              "passed": true,
+              "error_signature": "PASS",
+              "guard_status": "PASS",
+              "prompt_tokens": 261,
+              "completion_tokens": 386,
+              "total_tokens": 647,
+              "cost_usd": 0.0005347,
+              "latency_ms": 2411.0,
+              "code_sha256": "6a8ed47a02110243"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "frontier_by_task": {
+    "t01_parse_ini_ext": {
+      "passed": false,
+      "error_signature": "AssertionError: t02_inline_comment_space",
+      "prompt_tokens": 391,
+      "completion_tokens": 3223,
+      "total_tokens": 3614,
+      "cost_usd": 0.033012,
+      "latency_ms": 26805.0,
+      "code_sha256": "b0a06aff3e8e4717"
+    },
+    "t02_rfc4180_csv_strict": {
+      "passed": false,
+      "error_signature": "AssertionError: t05_crlf_inside_quotes",
+      "prompt_tokens": 307,
+      "completion_tokens": 679,
+      "total_tokens": 986,
+      "cost_usd": 0.007404,
+      "latency_ms": 5419.0,
+      "code_sha256": "f37d21ec0c490994"
+    },
+    "t03_semver_range": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 472,
+      "completion_tokens": 1399,
+      "total_tokens": 1871,
+      "cost_usd": 0.014934,
+      "latency_ms": 10566.0,
+      "code_sha256": "cc2c9f610468c983"
+    },
+    "t04_cron_next": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 367,
+      "completion_tokens": 1036,
+      "total_tokens": 1403,
+      "cost_usd": 0.011094,
+      "latency_ms": 7707.0,
+      "code_sha256": "4b192206cc1ee350"
+    },
+    "t05_expr_eval_no_eval": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 367,
+      "completion_tokens": 1596,
+      "total_tokens": 1963,
+      "cost_usd": 0.016694,
+      "latency_ms": 13427.0,
+      "code_sha256": "788898fcfd27a75a"
+    },
+    "t06_glob_star": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 322,
+      "completion_tokens": 929,
+      "total_tokens": 1251,
+      "cost_usd": 0.009934,
+      "latency_ms": 7819.0,
+      "code_sha256": "9871322d89376b57"
+    },
+    "t07_json_patch_rfc6902": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 394,
+      "completion_tokens": 2457,
+      "total_tokens": 2851,
+      "cost_usd": 0.025358,
+      "latency_ms": 17401.0,
+      "code_sha256": "b35694bf2d79d388"
+    },
+    "t08_strip_c_comments": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 338,
+      "completion_tokens": 549,
+      "total_tokens": 887,
+      "cost_usd": 0.006166,
+      "latency_ms": 4606.0,
+      "code_sha256": "c7764eb34e40a071"
+    },
+    "t09_url_template_rfc6570": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 413,
+      "completion_tokens": 1912,
+      "total_tokens": 2325,
+      "cost_usd": 0.019946,
+      "latency_ms": 14594.0,
+      "code_sha256": "8413bf6f7abf1138"
+    },
+    "t10_interval_algebra": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 355,
+      "completion_tokens": 2967,
+      "total_tokens": 3322,
+      "cost_usd": 0.03038,
+      "latency_ms": 29744.0,
+      "code_sha256": "299db5fd5590f4a7"
+    },
+    "t11_crockford_base32": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 353,
+      "completion_tokens": 629,
+      "total_tokens": 982,
+      "cost_usd": 0.006996,
+      "latency_ms": 5142.0,
+      "code_sha256": "8b7a7f416fb0fa8a"
+    },
+    "t12_markdown_links": {
+      "passed": false,
+      "error_signature": "SyntaxError: unterminated string literal (detected at line 5)",
+      "prompt_tokens": 342,
+      "completion_tokens": 1057,
+      "total_tokens": 1399,
+      "cost_usd": 0.011254,
+      "latency_ms": 8435.0,
+      "code_sha256": "eea70260be3717e7"
+    },
+    "t13_roman_strict": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 286,
+      "completion_tokens": 583,
+      "total_tokens": 869,
+      "cost_usd": 0.006402,
+      "latency_ms": 4461.0,
+      "code_sha256": "818a5105c10092d5"
+    },
+    "t14_utf8_cluster_truncate": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 377,
+      "completion_tokens": 527,
+      "total_tokens": 904,
+      "cost_usd": 0.006024,
+      "latency_ms": 4093.0,
+      "code_sha256": "a2538e0779043940"
+    },
+    "t15_topo_lex_min": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 256,
+      "completion_tokens": 408,
+      "total_tokens": 664,
+      "cost_usd": 0.004592,
+      "latency_ms": 3106.0,
+      "code_sha256": "2f655f2339fdbf61"
+    },
+    "t16_token_bucket_sim": {
+      "passed": true,
+      "error_signature": "PASS",
+      "prompt_tokens": 416,
+      "completion_tokens": 368,
+      "total_tokens": 784,
+      "cost_usd": 0.004512,
+      "latency_ms": 2978.0,
+      "code_sha256": "c716574c3fcd4325"
+    }
+  }
+}

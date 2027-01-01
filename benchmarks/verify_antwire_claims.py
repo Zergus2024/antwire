@@ -238,6 +238,34 @@ def main() -> int:
     assert_eq("r16.hard_cum_red_pct", s16b["comparison_with_vs_without_antwire"]["cumulative_input_reduction_pct"], 78.57)
     assert_eq("r16.hard_dur_red_pct", s16b["comparison_with_vs_without_antwire"]["duration_reduction_pct"], 61.76)
 
+    # 17. Live 3-Lab Cloud Benchmark (Kaggle Model Proxy, Exact Billed Tokens & USD Cost, N=16)
+    r17 = _load("antwire_v012_cloud_3lab_kaggle_report.json")
+    assert_eq("r17.mock_mode", r17["mock_mode"], False)
+    assert_eq("r17.n_tasks", r17["n_tasks"], 16)
+    assert_eq("r17.trace_verified", r17["signed_escalation_trace_verified"], True)
+    assert_eq("r17.trace_spans", r17["signed_escalation_trace_spans"], 8)
+    assert_eq("r17.arm_d_solved", r17["arm_d_frontier_pass1"]["solved"], 13)
+    assert_eq("r17.arm_d_usd", r17["arm_d_frontier_pass1"]["cost_usd"], 0.214702)
+    m_fl = r17["models"]["google_flash_lite"]
+    assert_eq("r17.fl_a_solved", m_fl["arm_a_naive_5r"]["solved"], 14)
+    assert_eq("r17.fl_b_solved", m_fl["arm_b_antwire_early_hold"]["solved"], 14)
+    assert_eq("r17.fl_b_tok_save", m_fl["arm_b_antwire_early_hold"]["token_savings_vs_arm_a_pct"], 27.98)
+    assert_eq("r17.fl_b_usd_save", m_fl["arm_b_antwire_early_hold"]["usd_savings_vs_arm_a_pct"], 14.84)
+    assert_eq("r17.fl_c_solved", m_fl["arm_c_antwire_tiered_to_sonnet5"]["solved"], 15)
+    assert_eq("r17.fl_c_usd_save_d", m_fl["arm_c_antwire_tiered_to_sonnet5"]["usd_savings_vs_arm_d_frontier_pct"], 41.6)
+    m_nano = r17["models"]["openai_gpt54_nano"]
+    assert_eq("r17.nano_a_solved", m_nano["arm_a_naive_5r"]["solved"], 11)
+    assert_eq("r17.nano_b_solved", m_nano["arm_b_antwire_early_hold"]["solved"], 11)
+    assert_eq("r17.nano_b_tok_save", m_nano["arm_b_antwire_early_hold"]["token_savings_vs_arm_a_pct"], 53.29)
+    assert_eq("r17.nano_b_usd_save", m_nano["arm_b_antwire_early_hold"]["usd_savings_vs_arm_a_pct"], 29.91)
+    assert_eq("r17.nano_c_solved", m_nano["arm_c_antwire_tiered_to_sonnet5"]["solved"], 14)
+    assert_eq("r17.nano_c_usd_save_d", m_nano["arm_c_antwire_tiered_to_sonnet5"]["usd_savings_vs_arm_d_frontier_pct"], 43.12)
+    m_oss = r17["models"]["openai_gpt_oss_120b"]
+    assert_eq("r17.oss_a_solved", m_oss["arm_a_naive_5r"]["solved"], 16)
+    assert_eq("r17.oss_b_solved", m_oss["arm_b_antwire_early_hold"]["solved"], 15)
+    assert_eq("r17.oss_c_solved", m_oss["arm_c_antwire_tiered_to_sonnet5"]["solved"], 15)
+    assert_eq("r17.oss_c_usd_save_d", m_oss["arm_c_antwire_tiered_to_sonnet5"]["usd_savings_vs_arm_d_frontier_pct"], 85.62)
+
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
 
