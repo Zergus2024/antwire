@@ -1,0 +1,21 @@
+{
+  "name": "antwire",
+  "displayName": "AntWire",
+  "version": "0.1.2",
+  "description": "Epistemic wire protocol, cryptographic admission gate, retry-loop stagnation guard, and signed trace inspector for multi-agent AI workflows.",
+  "author": {
+    "name": "Ivan Andrescov",
+    "url": "https://github.com/Zergus2024"
+  },
+  "homepage": "https://github.com/Zergus2024/antwire",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Zergus2024/antwire.git"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Verify a signed AntWire trace.jsonl file and open the Trace Inspector",
+    "Check whether my agent retry loop is stagnating using FeedbackCatchGuard",
+    "Evaluate an AntWire ADMIT / ACT_IRREVERSIBLE policy decision for my multi-agent pipeline"
+  ]
+}

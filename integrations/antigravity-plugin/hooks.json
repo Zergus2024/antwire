@@ -1,0 +1,16 @@
+{
+  "antwire-irreversible-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/antwire_pretool_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

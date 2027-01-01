@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AntWire Trace &amp; Gate Inspector</title>
+<style>
+  :root {
+    --bg: var(--color-background-primary, #0f172a);
+    --bg-card: var(--color-background-secondary, #1e293b);
+    --bg-muted: var(--color-background-tertiary, #0b1220);
+    --fg: var(--color-text-primary, #f1f5f9);
+    --fg-muted: var(--color-text-secondary, #94a3b8);
+    --border: var(--color-border-primary, #334155);
+    --ok: var(--color-text-success, #34d399);
+    --warn: var(--color-text-warning, #fbbf24);
+    --err: var(--color-text-danger, #f87171);
+    --info: var(--color-text-info, #38bdf8);
+    --font: var(--font-sans, system-ui, -apple-system, Segoe UI, Roboto, sans-serif);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px; background: var(--bg); color: var(--fg);
+    font-family: var(--font); font-size: 13px; line-height: 1.45;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .title { font-size: 15px; font-weight: 700; letter-spacing: 0.2px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+    font-weight: 600; border: 1px solid var(--border); background: var(--bg-card);
+  }
+  .badge.ok { color: var(--ok); border-color: var(--ok); }
+  .badge.err { color: var(--err); border-color: var(--err); }
+  .badge.warn { color: var(--warn); border-color: var(--warn); }
+  .badge.info { color: var(--info); border-color: var(--info); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+  }
+  .metric-label { font-size: 11px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .metric-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--fg-muted); margin: 14px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--fg-muted); font-weight: 600; background: var(--bg-muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; word-break: break-all; }
+  button {
+    background: var(--bg-card); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--info); }
+  textarea {
+    width: 100%; min-height: 76px; background: var(--bg-muted); color: var(--fg);
+    border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: ui-monospace, monospace; font-size: 11px;
+  }
+  input[type="text"] {
+    background: var(--bg-muted); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 8px; font-family: ui-monospace, monospace; font-size: 11px; flex: 1;
+  }
+  .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .empty { color: var(--fg-muted); font-style: italic; padding: 8px 0; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <span class="title">AntWire Trace &amp; Gate Inspector</span>
+      <span id="statusBadge" class="badge info" style="margin-left:8px;">READY</span>
+    </div>
+    <button id="refreshBtn" type="button">Refresh</button>
+  </header>
+
+  <div class="grid">
+    <div class="card"><div class="metric-label">Trace Status</div><div id="mTrace" class="metric-val">—</div></div>
+    <div class="card"><div class="metric-label">Trace Spans</div><div id="mSpans" class="metric-val">0</div></div>
+    <div class="card"><div class="metric-label">Gate Hook Events</div><div id="mGate" class="metric-val">0</div></div>
+    <div class="card"><div class="metric-label">Tracked Retry Tasks</div><div id="mTasks" class="metric-val">0</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px;">
+    <div class="metric-label">Audit Trace JSONL (Ed25519 + Head Hash Verification via MCP Server)</div>
+    <textarea id="traceInput" placeholder="Paste AntWire trace.jsonl lines here or pass trace_path via antwire_verify_trace..."></textarea>
+    <div class="row">
+      <input id="pubkeyInput" type="text" placeholder="Optional 64-hex Ed25519 pubkey" />
+      <input id="headInput" type="text" placeholder="Optional expected_head_sha256" />
+      <button id="verifyBtn" type="button">Verify Trace</button>
+    </div>
+    <div id="traceMsg" class="mono" style="margin-top:6px; color:var(--fg-muted);"></div>
+  </div>
+
+  <h2>Trace Spans</h2>
+  <div class="card">
+    <div id="spansContainer" class="empty">No trace spans loaded yet.</div>
+  </div>
+
+  <h2>Layer-2 PreToolUse Gate Audit</h2>
+  <div class="card">
+    <div id="gateContainer" class="empty">No irreversible-command gate events logged yet.</div>
+  </div>
+
+  <h2>FeedbackCatchGuard Tasks</h2>
+  <div class="card">
+    <div id="tasksContainer" class="empty">No retry trajectories tracked in this session yet.</div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  let nextId = 1;
+  const pending = new Map();
+
+  function applyTheme(ctx) {
+    if (!ctx) return;
+    if (ctx.theme === "light") {
+      document.documentElement.style.setProperty("--bg", "#ffffff");
+      document.documentElement.style.setProperty("--bg-card", "#f8fafc");
+      document.documentElement.style.setProperty("--bg-muted", "#f1f5f9");
+      document.documentElement.style.setProperty("--fg", "#0f172a");
+      document.documentElement.style.setProperty("--fg-muted", "#475569");
+      document.documentElement.style.setProperty("--border", "#cbd5e1");
+    }
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars && typeof vars === "object") {
+      for (const [k, v] of Object.entries(vars)) {
+        if (typeof k === "string" && k.startsWith("--") && typeof v === "string") {
+          document.documentElement.style.setProperty(k, v);
+        }
+      }
+    }
+  }
+
+  function rpcRequest(method, params) {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      window.parent.postMessage({ jsonrpc: "2.0", id, method, params: params || {} }, "*");
+    });
+  }
+
+  function rpcNotify(method, params) {
+    window.parent.postMessage({ jsonrpc: "2.0", method, params: params || {} }, "*");
+  }
+
+  function clearEl(el) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+  }
+
+  function mkCell(text, cls) {
+    const td = document.createElement("td");
+    if (cls) td.className = cls;
+    td.textContent = text == null ? "" : String(text);
+    return td;
+  }
+
+  function renderTable(container, headers, rows) {
+    clearEl(container);
+    if (!rows || !rows.length) {
+      container.className = "empty";
+      container.textContent = "No entries recorded.";
+      return;
+    }
+    container.className = "";
+    const tbl = document.createElement("table");
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    for (const h of headers) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+    const tbody = document.createElement("tbody");
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      for (const cell of r) {
+        tr.appendChild(mkCell(cell.text, cell.cls));
+      }
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody);
+    container.appendChild(tbl);
+  }
+
+  function renderDashboard(data) {
+    if (!data || typeof data !== "object") return;
+    const tv = data.trace_view || {};
+    const spans = Array.isArray(tv.spans) ? tv.spans : [];
+    const gate = Array.isArray(data.gate_events) ? data.gate_events : [];
+    const tasks = Array.isArray(data.feedback_tasks) ? data.feedback_tasks : [];
+
+    document.getElementById("mSpans").textContent = String(spans.length);
+    document.getElementById("mGate").textContent = String(gate.length);
+    document.getElementById("mTasks").textContent = String(tasks.length);
+
+    const badge = document.getElementById("statusBadge");
+    const mTrace = document.getElementById("mTrace");
+    if (tv.verified === true) {
+      const label = tv.ed25519_checked ? "ED25519 VERIFIED" : "HASH LINKS ONLY";
+      badge.className = tv.ed25519_checked ? "badge ok" : "badge warn";
+      badge.textContent = label;
+      mTrace.textContent = label;
+    } else if (tv.verified === false) {
+      badge.className = "badge err";
+      badge.textContent = "TAMPER / FAIL";
+      mTrace.textContent = "FAILED";
+    } else {
+      badge.className = "badge info";
+      badge.textContent = "READY";
+      mTrace.textContent = "IDLE";
+    }
+    document.getElementById("traceMsg").textContent = tv.message || "";
+
+    renderTable(
+      document.getElementById("spansContainer"),
+      ["#", "Packet ID", "Action", "Decision", "Stage / EUT", "Span SHA-256"],
+      spans.map((s, idx) => [
+        { text: String(idx + 1) },
+        { text: s.packet_id || "", cls: "mono" },
+        { text: s.action || "" },
+        { text: s.decision || "" },
+        { text: `${s.stage || ""} / ${s.eut_state || ""}` },
+        { text: (s.span_sha256 || "").slice(0, 16) + "...", cls: "mono" },
+      ])
+    );
+
+    renderTable(
+      document.getElementById("gateContainer"),
+      ["Rule", "Decision", "Mode", "SHA-256", "Command Preview"],
+      gate.map((g) => [
+        { text: g.rule || "" },
+        { text: g.decision || "" },
+        { text: g.mode || "" },
+        { text: (g.cmd_sha256 || "").slice(0, 12), cls: "mono" },
+        { text: g.cmd_preview || "", cls: "mono" },
+      ])
+    );
+
+    renderTable(
+      document.getElementById("tasksContainer"),
+      ["Task ID", "Attempts", "Max Dup", "Tried Families", "Config"],
+      tasks.map((t) => [
+        { text: t.task_id || "", cls: "mono" },
+        { text: String(t.attempts || 0) },
+        { text: String(t.max_dup_count || 0) },
+        { text: (t.tried_families || []).join(", ") },
+        { text: t.config || "", cls: "mono" },
+      ])
+    );
+  }
+
+  window.addEventListener("message", (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") return;
+    if (msg.id != null && pending.has(msg.id)) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) p.reject(new Error(msg.error.message || "RPC error"));
+      else p.resolve(msg.result);
+      return;
+    }
+    if (msg.method === "ui/notifications/tool-result" && msg.params) {
+      renderDashboard(msg.params.structuredContent);
+    } else if (msg.method === "ui/notifications/host-context-changed" && msg.params) {
+      applyTheme(msg.params);
+    }
+  });
+
+  async function callTool(name, args) {
+    try {
+      const res = await rpcRequest("tools/call", { name, arguments: args || {} });
+      if (res && res.structuredContent) renderDashboard(res.structuredContent);
+    } catch (err) {
+      document.getElementById("traceMsg").textContent = "RPC error: " + err.message;
+    }
+  }
+
+  document.getElementById("refreshBtn").addEventListener("click", () => {
+    callTool("antwire_open_trace_viewer", {});
+  });
+
+  document.getElementById("verifyBtn").addEventListener("click", () => {
+    const raw = document.getElementById("traceInput").value.trim();
+    if (!raw) return;
+    const args = { trace_jsonl: raw };
+    const pk = document.getElementById("pubkeyInput").value.trim();
+    const hd = document.getElementById("headInput").value.trim();
+    if (pk) args.pubkey_hex = pk;
+    if (hd) args.expected_head_sha256 = hd;
+    callTool("antwire_verify_trace", args);
+  });
+
+  // MCP Apps handshake
+  rpcRequest("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "AntWire Inspector", version: "0.1.2" },
+    appCapabilities: {},
+  }).then((res) => {
+    if (res && res.hostContext) applyTheme(res.hostContext);
+    rpcNotify("ui/notifications/initialized", {});
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

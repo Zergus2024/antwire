@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "antwire-gateway": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--with",
+        "antwire>=0.1.2",
+        "${PLUGIN_ROOT}/server/antwire_mcp_server.py",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ]
+    }
+  }
+}
