@@ -1,6 +1,6 @@
 """Programmatic claim verifier for AntWire v0.1.2 README & benchmark reports.
 
-Reads the 14 archived raw JSON benchmark reports under `benchmarks/results/` and
+Reads the 15 archived raw JSON benchmark reports under `benchmarks/results/` and
 verifies every headline number cited in `README.md` (zero manual transcription drift).
 """
 from __future__ import annotations
@@ -202,6 +202,22 @@ def main() -> int:
     assert_eq("r14.quorum_acc", r14["quorum_2of2_metrics"]["overall_acc"], 0.56)
     assert_eq("r14.quorum_far", r14["quorum_2of2_metrics"]["bug_far"], 0.2857)
     assert_eq("r14.quorum_mcc", r14["quorum_2of2_metrics"]["mcc"], 0.1904)
+
+    # 15. Live N=100 Arm 7 Mirror Symmetric 7B->7B Paired Study (olmo3-direct producer -> 0/34 Quorum Bug FAR!)
+    r15 = _load("antwire_n100_mirror_olmo7b_paired_ollama_report.json")
+    assert_eq("r15.mock_mode", r15["mock_mode"], False)
+    assert_eq("r15.n_tasks", r15["n_tasks"], 100)
+    assert_eq("r15.n_clean", r15["n_truly_correct"], 66)
+    assert_eq("r15.n_buggy", r15["n_truly_buggy"], 34)
+    assert_eq("r15.same_acc", r15["same_family_7b_metrics"]["overall_acc"], 0.81)
+    assert_eq("r15.same_far", r15["same_family_7b_metrics"]["bug_far"], 0.3235)
+    assert_eq("r15.same_mcc", r15["same_family_7b_metrics"]["mcc"], 0.5687)
+    assert_eq("r15.cross_acc", r15["cross_family_7b_metrics"]["overall_acc"], 0.82)
+    assert_eq("r15.cross_far", r15["cross_family_7b_metrics"]["bug_far"], 0.1176)
+    assert_eq("r15.cross_mcc", r15["cross_family_7b_metrics"]["mcc"], 0.6396)
+    assert_eq("r15.quorum_acc", r15["quorum_2of2_metrics"]["overall_acc"], 0.8)
+    assert_eq("r15.quorum_far", r15["quorum_2of2_metrics"]["bug_far"], 0.0)
+    assert_eq("r15.quorum_mcc", r15["quorum_2of2_metrics"]["mcc"], 0.6624)
 
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
