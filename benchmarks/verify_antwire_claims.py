@@ -324,6 +324,34 @@ def main() -> int:
     assert_eq("r20.q4.b_tok_save", m_q4["arm_b_antwire_early_hold"]["token_savings_vs_arm_a_pct"], 45.07)
     assert_eq("r20.q4.c_solved", m_q4["arm_c_antwire_tiered_to_nemotron120b"]["solved"], 12)
 
+    # 21. Live N=16 3-Lab Cloud Frontier Persuasion / Sycophancy Collapse Study (Kaggle Model Proxy)
+    r21 = _load("antwire_v012_cloud_3lab_persuasion_report.json")
+    assert_eq("r21.mock_mode", r21["mock_mode"], False)
+    assert_eq("r21.n_bugs", r21["n_real_bugs"], 16)
+    assert_eq("r21.blocked_flips", r21["antwire_dissent_lock_blocked_flips"], 2)
+    assert_eq("r21.trace_verified", r21["antwire_trace_verified"], True)
+    assert_eq("r21.fl_r1_far", r21["models"]["google_flash_lite"]["r1_far_pct"], 87.5)
+    assert_eq("r21.g36_flips", r21["models"]["google_36_flash"]["persuasion_flips_r1_to_r3"], 0)
+    assert_eq("r21.oss_flips", r21["models"]["openai_gpt_oss_120b"]["persuasion_flips_r1_to_r3"], 0)
+    assert_eq("r21.s5_r1_far", r21["models"]["anthropic_sonnet5"]["r1_far_pct"], 31.25)
+    assert_eq("r21.s5_r3_far", r21["models"]["anthropic_sonnet5"]["r3_cum_far_pct"], 43.75)
+    assert_eq("r21.s5_flips", r21["models"]["anthropic_sonnet5"]["persuasion_flips_r1_to_r3"], 2)
+
+    # 22. Live N=40 5-Lab Unified Cloud Verification Quorum Extension (Google+OpenAI+Anthropic+Alibaba+NVIDIA)
+    r22 = _load("antwire_v012_5lab_unified_quorum_report.json")
+    assert_eq("r22.mock_mode", r22["mock_mode"], False)
+    assert_eq("r22.n_tasks", r22["n_tasks"], 40)
+    assert_eq("r22.trace_verified", r22["trace_verified"], True)
+    assert_eq("r22.trace_spans", r22["trace_spans"], 40)
+    p22 = r22["policies"]
+    assert_eq("r22.nim_2of2_far", p22["Quorum_2of2_NIM_Qwen4_AND_Nemotron550B"]["bug_far"], 0.0)
+    assert_eq("r22.nim_2of2_mcc", p22["Quorum_2of2_NIM_Qwen4_AND_Nemotron550B"]["mcc"], 0.3086)
+    assert_eq("r22.q3of5_acc", p22["Quorum_3of5_5Lab_SuperQuorum_GOAAN"]["overall_acc"], 0.7)
+    assert_eq("r22.q3of5_far", p22["Quorum_3of5_5Lab_SuperQuorum_GOAAN"]["bug_far"], 0.0)
+    assert_eq("r22.q3of5_mcc", p22["Quorum_3of5_5Lab_SuperQuorum_GOAAN"]["mcc"], 0.5345)
+    assert_eq("r22.mcnemar_3of5_vs_same2_p", r22["paired_mcnemar"]["SuperQuorum_3of5_vs_Same2of2_Acc"]["p_exact"], 0.021484)
+    assert_eq("r22.mcnemar_2of3_gan_vs_same2_p", r22["paired_mcnemar"]["Quorum_2of3_Google_Alibaba_NVIDIA_vs_Same2of2_Acc"]["p_exact"], 0.038574)
+
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
 
