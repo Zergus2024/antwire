@@ -219,6 +219,25 @@ def main() -> int:
     assert_eq("r15.quorum_far", r15["quorum_2of2_metrics"]["bug_far"], 0.0)
     assert_eq("r15.quorum_mcc", r15["quorum_2of2_metrics"]["mcc"], 0.6624)
 
+    # 16. Live Agent Discoverability, Plugin Token-Cost & Coding Retry-Loop Benchmark (v0.1.2)
+    r16 = _load("antwire_v012_plugin_integration_benchmark_report.json")
+    assert_eq("r16.mock_mode", r16["mock_mode"], False)
+    s16a = r16["study_a_discoverability_and_integration_cost"]["skill_fix_ablation_carbon_plugin_auto"]
+    assert_eq("r16.carbon_src_before", s16a["internal_source_files_before"], 9)
+    assert_eq("r16.carbon_src_after", s16a["internal_source_files_after"], 0)
+    assert_eq("r16.carbon_tools_before", s16a["tool_calls_before"], 14)
+    assert_eq("r16.carbon_tools_after", s16a["tool_calls_after"], 4)
+    assert_eq("r16.carbon_uniq_red_pct", s16a["unique_input_reduction_pct"], 91.85)
+    assert_eq("r16.carbon_cum_red_pct", s16a["cumulative_input_reduction_pct"], 93.78)
+    assert_eq("r16.carbon_dur_after", s16a["duration_after_s"], 125.0)
+    s16b = r16["study_b_live_coding_retry_loops"]["task_b2_hard_parse_ini_ext"]
+    assert_eq("r16.hard_no_aw_ci_runs", s16b["no_antwire"]["actual_ci_runs"], 13)
+    assert_eq("r16.hard_no_aw_cum_tok", s16b["no_antwire"]["est_cumulative_input_tokens"], 279503)
+    assert_eq("r16.hard_with_aw_ci_runs", s16b["with_antwire_mcp"]["actual_ci_runs"], 3)
+    assert_eq("r16.hard_with_aw_cum_tok", s16b["with_antwire_mcp"]["est_cumulative_input_tokens"], 59907)
+    assert_eq("r16.hard_cum_red_pct", s16b["comparison_with_vs_without_antwire"]["cumulative_input_reduction_pct"], 78.57)
+    assert_eq("r16.hard_dur_red_pct", s16b["comparison_with_vs_without_antwire"]["duration_reduction_pct"], 61.76)
+
     print(f"ALL {checks}/{checks} ANTWIRE BENCHMARK CLAIMS VERIFIED AGAINST RAW JSON ARTIFACTS!")
     return 0
 

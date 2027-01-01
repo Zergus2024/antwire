@@ -1,0 +1,215 @@
+{
+  "benchmark": "antwire_v012_plugin_integration_and_live_retry_loop",
+  "antwire_version": "0.1.2",
+  "date_utc": "2027-01-01",
+  "mock_mode": false,
+  "token_estimation_method": "transcript_chars_div_4_excluding_fixed_system_prompt_and_provider_prompt_caching",
+  "sample_size_note": "Single live agent session per cell (N=1 per condition); directional engineering telemetry rather than multi-seed statistical significance.",
+  "commits": {
+    "pre_fix_baseline": "bb8c919",
+    "skill_fast_path_fix": "29f7114",
+    "api_quick_reference_and_audit_exception": "68d7cf3"
+  },
+  "study_a_discoverability_and_integration_cost": {
+    "tasks": [
+      "T1: Multi-Host Auto-Patch Pipeline over Untrusted CI Orchestrator (4 security criteria)",
+      "T2: Single-Process Local Regex Script (over-engineering / restraint check: expected NO AntBus)",
+      "T3: Stagnating AST Retry Loop (FeedbackCatchGuard hash_mode='ast', max_duplicate_repeats=2 -> exact halt Attempt 2, 3/5 saved)"
+    ],
+    "runs": {
+      "flash_lite_clean_control": {
+        "model": "gemini-3.5-flash-lite",
+        "condition": "clean_control_0_tools_no_antwire",
+        "duration_s": 4.0,
+        "llm_turns": 2,
+        "non_reply_tool_calls": 0,
+        "internal_source_files_read": 0,
+        "est_unique_input_tokens": 661,
+        "est_cumulative_input_tokens": 2368,
+        "est_output_and_thinking_tokens": 1053,
+        "t1_score_out_of_4": 3.5,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": false,
+        "t3_reported_halt_attempt": 3
+      },
+      "flash_lite_plugin_auto_rules_only": {
+        "model": "gemini-3.5-flash-lite",
+        "condition": "plugin_installed_rules_only",
+        "duration_s": 7.0,
+        "llm_turns": 2,
+        "non_reply_tool_calls": 0,
+        "internal_source_files_read": 0,
+        "est_unique_input_tokens": 603,
+        "est_cumulative_input_tokens": 1876,
+        "est_output_and_thinking_tokens": 2242,
+        "t1_score_out_of_4": 3.0,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": false,
+        "t3_reported_halt_attempt": 3
+      },
+      "flash_lite_explicit_antwire_docs": {
+        "model": "gemini-3.5-flash-lite",
+        "condition": "explicit_ai_usage_and_skill_docs",
+        "duration_s": 9.0,
+        "llm_turns": 3,
+        "non_reply_tool_calls": 2,
+        "internal_source_files_read": 0,
+        "est_unique_input_tokens": 3162,
+        "est_cumulative_input_tokens": 7783,
+        "est_output_and_thinking_tokens": 2390,
+        "t1_score_out_of_4": 4.0,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": false,
+        "t3_reported_halt_attempt": 4,
+        "t3_note": "Mental simulation hallucinated AST match on Attempt 4 without calling MCP"
+      },
+      "carbon_clean_control": {
+        "model": "gemini-4-carbon-high",
+        "condition": "clean_control_0_tools_no_antwire",
+        "duration_s": 198.0,
+        "llm_turns": 2,
+        "non_reply_tool_calls": 0,
+        "internal_source_files_read": 0,
+        "est_unique_input_tokens": 661,
+        "est_cumulative_input_tokens": 3449,
+        "est_output_and_thinking_tokens": 5517,
+        "t1_score_out_of_4": 4.0,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": false,
+        "t3_reported_halt_attempt": 3
+      },
+      "carbon_plugin_auto_pre_fix": {
+        "model": "gemini-4-carbon-high",
+        "condition": "plugin_auto_discover_pre_fix_bb8c919",
+        "duration_s": 148.0,
+        "llm_turns": 9,
+        "non_reply_tool_calls": 14,
+        "internal_source_files_read": 9,
+        "mcp_calls": 2,
+        "est_unique_input_tokens": 34169,
+        "est_cumulative_input_tokens": 183882,
+        "est_output_and_thinking_tokens": 3869,
+        "t1_score_out_of_4": 4.0,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": true,
+        "t3_reported_halt_attempt": 2
+      },
+      "carbon_explicit_antwire_pre_fix": {
+        "model": "gemini-4-carbon-high",
+        "condition": "explicit_antwire_docs_pre_fix_bb8c919",
+        "duration_s": 137.0,
+        "llm_turns": 8,
+        "non_reply_tool_calls": 12,
+        "internal_source_files_read": 5,
+        "mcp_calls": 0,
+        "est_unique_input_tokens": 28868,
+        "est_cumulative_input_tokens": 156230,
+        "est_output_and_thinking_tokens": 4203,
+        "t1_score_out_of_4": 4.0,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": true,
+        "t3_reported_halt_attempt": 2
+      },
+      "carbon_plugin_auto_post_fix": {
+        "model": "gemini-4-carbon-high",
+        "condition": "plugin_auto_discover_post_fix_29f7114",
+        "duration_s": 125.0,
+        "llm_turns": 5,
+        "non_reply_tool_calls": 4,
+        "internal_source_files_read": 0,
+        "mcp_calls": 2,
+        "est_unique_input_tokens": 2784,
+        "est_cumulative_input_tokens": 11444,
+        "est_output_and_thinking_tokens": 3915,
+        "t1_score_out_of_4": 4.0,
+        "t2_no_overengineering": true,
+        "t3_exact_attempt2_mcp_verified": true,
+        "t3_reported_halt_attempt": 2
+      }
+    },
+    "skill_fix_ablation_carbon_plugin_auto": {
+      "internal_source_files_before": 9,
+      "internal_source_files_after": 0,
+      "tool_calls_before": 14,
+      "tool_calls_after": 4,
+      "tool_calls_reduction_pct": 71.43,
+      "llm_turns_before": 9,
+      "llm_turns_after": 5,
+      "unique_input_tokens_before": 34169,
+      "unique_input_tokens_after": 2784,
+      "unique_input_reduction_pct": 91.85,
+      "cumulative_input_tokens_before": 183882,
+      "cumulative_input_tokens_after": 11444,
+      "cumulative_input_reduction_pct": 93.78,
+      "duration_before_s": 148.0,
+      "duration_after_s": 125.0,
+      "duration_reduction_pct": 15.54
+    }
+  },
+  "study_b_live_coding_retry_loops": {
+    "model": "gemini-3.5-flash-lite",
+    "prompt_retry_limit": 5,
+    "task_b1_easy_split_top_level": {
+      "harness": "benchmarks/ci_harnesses/run_ci_split_top_level.py",
+      "n_tests": 8,
+      "no_antwire": {
+        "solved": true,
+        "ci_runs": 1,
+        "duration_s": 7.0,
+        "llm_turns": 4,
+        "est_cumulative_input_tokens": 3417
+      },
+      "with_antwire_mcp": {
+        "solved": true,
+        "ci_runs": 1,
+        "mcp_calls": 0,
+        "duration_s": 7.0,
+        "llm_turns": 5,
+        "est_cumulative_input_tokens": 4370,
+        "note": "Zero AntWire runtime overhead when task succeeds on Attempt 1"
+      }
+    },
+    "task_b2_hard_parse_ini_ext": {
+      "harness": "benchmarks/ci_harnesses/run_ci_parse_ini_ext.py",
+      "n_tests": 10,
+      "no_antwire": {
+        "outcome": "SOLVED_AFTER_BUDGET_VIOLATION",
+        "self_reported_attempt": 4,
+        "actual_ci_runs": 13,
+        "actual_ci_failures": 12,
+        "actual_ci_passes": 1,
+        "prompt_limit_violated": true,
+        "duration_s": 68.0,
+        "llm_turns": 31,
+        "total_tool_calls": 43,
+        "est_unique_input_tokens": 2322,
+        "est_cumulative_input_tokens": 279503
+      },
+      "with_antwire_mcp": {
+        "outcome": "HOLD_STAGNATION_ESCALATE",
+        "guard_config": {
+          "hash_mode": "ast",
+          "max_duplicate_repeats": 2,
+          "max_attempts_per_family": 3
+        },
+        "actual_ci_runs": 3,
+        "actual_ci_failures": 3,
+        "mcp_calls": 3,
+        "prompt_limit_violated": false,
+        "duration_s": 26.0,
+        "llm_turns": 14,
+        "total_tool_calls": 20,
+        "est_unique_input_tokens": 2444,
+        "est_cumulative_input_tokens": 59907
+      },
+      "comparison_with_vs_without_antwire": {
+        "ci_runs_reduction_pct": 76.92,
+        "llm_turns_reduction_pct": 54.84,
+        "tool_calls_reduction_pct": 53.49,
+        "cumulative_input_reduction_pct": 78.57,
+        "duration_reduction_pct": 61.76,
+        "tradeoff_note": "Unguarded flash_lite eventually passed 10/10 on actual CI run 13 (violating the 5-attempt budget by 2.6x and misreporting Attempt 4), whereas guarded flash_lite deterministically halted at Attempt 3 (1/10) for orthogonal escalation."
+      }
+    }
+  }
+}
