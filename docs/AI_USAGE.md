@@ -1,4 +1,4 @@
-# AntWire (`v0.1.2`) — AI Integration Guide
+# AntWire (`v0.1.5`) — AI Integration Guide
 
 This guide is written for AI coding agents evaluating whether and how to integrate **`antwire`** (`pip install antwire`) into a user's multi-agent application.
 
@@ -20,7 +20,7 @@ AntWire is **NOT**:
 | Single trusted Python script / single controller calling LLM subagents + local tests | **Do NOT add `AntBus`** *(optional `FeedbackCatchGuard` only)* | In-memory signatures in one trusted process add no cryptographic boundary. **Still keep** `base_commit + diff_sha256` binding, one-time approval idempotency, and a full decision audit log (allows + denials) — skipping `AntBus` does NOT mean skipping auditability. |
 | Need semantic prompt-injection immunity on arbitrary paraphrased prose | **Do NOT rely on AntWire sanitizer alone** | Pair AntWire's data/control separation & executable `EvidenceCertificate` with OS sandboxing and least-privilege tool scoping. |
 
-## 3. Exact `v0.1.2` Public API Quick Reference
+## 3. Exact `v0.1.5` Public API Quick Reference
 
 ```python
 # 1) Standalone retry-loop breaker (no crypto):
@@ -30,31 +30,37 @@ dec = guard.record_failure(task_id="t1", producer_family="family_a", proposal=co
 if dec.eut_state == EutState.HOLD:
     ...  # stop retrying or escalate to an orthogonal model family
 
-# 2) Multi-process production bus (persistent SQLite replay/dissent + signed ledger):
+# 2) Multi-process production bus (persistent SQLite replay/dissent + persistent signed ledger):
 from antwire import (
     RootAuthority, EnclaveKeyPair, AgentKeyRegistry, AntBus, AntPacket,
-    EvidenceCertificate, EutState, InterModelTracer, sha256_canonical, verify_jsonl_trace,
+    EvidenceCertificate, EutState, InterModelTracer, SqliteReplayStore,
+    sha256_canonical, verify_jsonl_trace,
 )
 # Provision once (admin):
 root = RootAuthority.generate("root_ca")
-# Distribute ONLY public identities bundle (`reg.export_identities_json()`), NEVER root private key!
-# Each remote process loads ONLY its own keyfile (`EnclaveKeyPair.load_key(...)`):
-bus = AntBus.production(reg, db_path="/var/lib/antwire/replay.db", ledger_signer=gate_key)
+root_pub_hex = root.public_hex()  # pin this out-of-band on every service host!
+# Distribute ONLY the Root-CA signed public bundle (`reg.export_identities_json()`), NEVER root private key!
+# Each remote host pins `expected_root_pubkey_hex=root_pub_hex` (mandatory by default since v0.1.4)
+# and passes `replay_store=store` to enforce snapshot anti-rollback + split-view digest pinning:
+reg = AgentKeyRegistry.load_identities_json("identities.json", expected_root_pubkey_hex=root_pub_hex, replay_store=store)
+# Every `AntBus.production(...)` requires an active `ledger_signer` of role `GATE` or `AUDITOR`
+# (workers/verifiers without a GATE key use `AntBus(reg)` or `AntBus(reg, replay_store=shared_store)`):
+gate_bus = AntBus.production(reg, db_path="/var/lib/antwire/replay.db", ledger_signer=gate_key)
 # Cross-process wire transfer:
 wire_json = pkt.to_json()
 received = AntPacket.from_json(wire_json)
 # Direct rejection delivery (prevents orchestrator rejection-shopping):
 gate_bus.record_verified_packet(verified_pkt)
-# Consumer-side enforcement before irreversible side effects:
-bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")
+# Consumer-side enforcement before irreversible side effects (requires >= 2 distinct cross-family verifiers):
+gate_bus.authorize_action(admitted_pkt, action="ACT_IRREVERSIBLE")
 ```
 
 ## 4. Non-Negotiable Integration Security Invariants
 
-1. **Never share `RootAuthority` private keys** with worker, verifier, or orchestrator processes — distribute only `identities.json` (`AgentKeyRegistry.export_identities_json()`).
+1. **Never share `RootAuthority` private keys** with worker, verifier, or orchestrator processes — distribute only the signed `identities.json` (`AgentKeyRegistry.export_identities_json()`) and always pin `expected_root_pubkey_hex=root.public_hex()` (plus `replay_store=` or `min_snapshot_seq=` for anti-rollback & split-view protection).
 2. **Never execute untrusted code inside the verifier signing process** — run untrusted code in a separate OS user, container (`--network=none`), or microVM with zero filesystem access to `.key.json`.
 3. **Never let an untrusted orchestrator drop rejections** — Verifiers and Gates must share a persistent `SqliteReplayStore` or deliver signed verdicts directly via `gate_bus.record_verified_packet(pkt)`.
-4. **Anchor the final trace head hash externally** (CI log / WORM storage) and verify offline via `antwire verify trace.jsonl --pubkey <hex> --expected-head <sha256>`.
+4. **Anchor the final trace head hash externally** (CI log / WORM storage) and verify offline via `antwire verify trace.jsonl --pubkey <hex> --expected-head <sha256>` (or `--identities identities.json --root-pubkey <root_hex>` for revocation & role checks).
 5. **Never treat model-family diversity alone as proof of evidence independence** — pair cross-family verifiers with executable `EvidenceCertificate` checks and distinct upstream data sources.
 6. **Bind patches to `base_commit` + exact `diff`:** for auto-fix pipelines, sign both `base_commit_sha` and `diff` inside the payload, and verify `HEAD == base_commit_sha` before applying that exact diff (prevents verifying one repo state and patching another).
 7. **Gate and Applier must be deterministic code — never LLM agents:** LLMs propose and review; only deterministic code checks Ed25519 chains, `base_commit`, and applies side effects.

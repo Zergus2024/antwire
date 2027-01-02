@@ -39,6 +39,7 @@ from antwire import RootAuthority, EnclaveKeyPair, AgentKeyRegistry
 
 # Offline Control Plane ONLY — never ship root.key.json to workers/verifiers/orchestrators
 root = RootAuthority.generate("prod_root_ca")
+root_pub_hex = root.public_hex()                 # pin this out-of-band on every service host!
 kp = EnclaveKeyPair.generate(agent_id="ver_c1", role="VERIFIER", model_family="family_b")
 kp.save_key("/secure/ver_c1.key.json")           # atomic 0o600 on POSIX; prefer KMS/HSM in prod
 kp = EnclaveKeyPair.load_key("/secure/ver_c1.key.json")
@@ -58,10 +59,13 @@ reg = AgentKeyRegistry.load_identities_json(
 from antwire import AntBus, AntPacket, EutState, EvidenceCertificate
 
 # Gate host (deterministic code — never an LLM)
+# IMPORTANT: Every `AntBus.production(...)` requires an active `ledger_signer` of role `GATE` or `AUDITOR`.
+# Non-Gate worker processes (PRODUCER / SANITIZER / VERIFIER) that do not hold a GATE key use
+# `AntBus(reg)` or `AntBus(reg, replay_store=shared_sqlite_store)` instead.
 gate_bus = AntBus.production(
     registry=reg,
     db_path="/var/lib/antwire/replay.db",        # persistent SqliteReplayStore + SqliteSignedHashChainLedger
-    ledger_signer=gate_kp,                       # active registered GATE or AUDITOR key
+    ledger_signer=gate_kp,                       # MUST be an active registered GATE or AUDITOR key
 )
 
 # Producer -> Sanitizer -> Verifier C1 -> Verifier C2 -> Gate
@@ -132,6 +136,58 @@ verify_jsonl_trace(jsonl_text, pubkey_hex=gate_kp.ed25519_public_bytes().hex(), 
 antwire verify trace.jsonl --pubkey <gate_ed25519_hex> --expected-head <anchored_head_sha256>
 # Or enforce Root-CA revocation lists & {GATE, AUDITOR} roles directly:
 antwire verify trace.jsonl --identities identities.json --root-pubkey <root_ca_hex> --expected-head <anchored_head_sha256>
+```
+
+### Complete Self-Contained Runnable Example (2-Verifier `ACT_IRREVERSIBLE`)
+```python
+import tempfile
+from pathlib import Path
+from antwire import (
+    AgentKeyRegistry, AntBus, AntPacket, EnclaveKeyPair, EutState,
+    EvidenceCertificate, InterModelTracer, RootAuthority, SqliteReplayStore,
+    sha256_canonical, verify_jsonl_trace,
+)
+
+with tempfile.TemporaryDirectory() as td:
+    wd = Path(td)
+    db = wd / "gate.db"
+    root = RootAuthority.generate("demo_root")
+    root_pub_hex = root.public_hex()
+
+    prod = EnclaveKeyPair.generate("prod_1", "PRODUCER", "fam_a")
+    san = EnclaveKeyPair.generate("san_1", "SANITIZER", "det")
+    v1 = EnclaveKeyPair.generate("ver_1", "VERIFIER", "fam_b")
+    v2 = EnclaveKeyPair.generate("ver_2", "VERIFIER", "fam_c")
+    gate = EnclaveKeyPair.generate("gate_1", "GATE", "policy")
+
+    admin_reg = AgentKeyRegistry(root)
+    for kp in (prod, san, v1, v2, gate):
+        admin_reg.register(root.issue_identity(kp))
+    id_file = wd / "identities.json"
+    id_file.write_text(admin_reg.export_identities_json(), encoding="utf-8")
+
+    # Worker / Verifier hosts load pinned public identities (no GATE key needed):
+    reg = AgentKeyRegistry.load_identities_json(id_file, expected_root_pubkey_hex=root_pub_hex)
+    pkt = AntBus(reg).create_packet("p-1", prod, "applier", {"diff": "+1"}, producer_source_ids=("src:prod",))
+    pkt = AntBus(reg).sanitize(AntPacket.from_json(pkt.to_json()), san)
+    pkt = AntBus(reg).verify(pkt, v1, EutState.RESOLVED, EvidenceCertificate("ci", "1.0", sha256_canonical({"ok": 1}), ("src:v1",)))
+    pkt = AntBus(reg).verify(pkt, v2, EutState.RESOLVED, EvidenceCertificate("audit", "1.0", sha256_canonical({"ok": 2}), ("src:v2",)))
+
+    # Gate host uses AntBus.production (requires GATE/AUDITOR ledger_signer + shared SQLite):
+    store = SqliteReplayStore(db)
+    gate_reg = AgentKeyRegistry.load_identities_json(id_file, expected_root_pubkey_hex=root_pub_hex, replay_store=store)
+    store.close()
+    gate_bus = AntBus.production(gate_reg, db_path=db, ledger_signer=gate)
+    try:
+        admitted = gate_bus.admit(AntPacket.from_json(pkt.to_json()), gate_signer=gate)
+        auth = gate_bus.authorize_action(admitted, action="ACT_IRREVERSIBLE")
+        assert auth.allowed and gate_bus.ledger.verify_chain(gate_reg)
+        tracer = InterModelTracer("run-1", auditor=gate)
+        span = tracer.record(admitted, "ACT_IRREVERSIBLE", "ALLOW", auth.reason)
+        ok, msg, n = verify_jsonl_trace(tracer.export_jsonl(), registry=gate_reg, expected_head_sha256=span.span_sha256)
+        assert ok and n == 1, msg
+    finally:
+        gate_bus.replay_store.close()
 ```
 
 ---

@@ -1,6 +1,6 @@
 # AntWire — Practical Usage Guide (`docs/USAGE.md`)
 
-> **Version note:** Standalone `FeedbackCatchGuard` and in-process `AntBus` work from `v0.1.1`. Cross-process wire serialization (`AntPacket.to_json()` / `from_json()`), key persistence (`save_key()` / `load_key()`), atomic `SqliteReplayStore` dissent tracking, and `--expected-head` shipped in `v0.1.2`. Root-CA signed registries, payload-hash dissent, and one-shot `authorize_action()` shipped in `v0.1.3`. Mandatory Root CA pinning (`expected_root_pubkey_hex`) and monotonic `snapshot_seq` anti-rollback ship in **`v0.1.4`**.
+> **Version note:** Standalone `FeedbackCatchGuard` and in-process `AntBus` work from `v0.1.1`. Cross-process wire serialization (`AntPacket.to_json()` / `from_json()`), key persistence (`save_key()` / `load_key()`), atomic `SqliteReplayStore` dissent tracking, and `--expected-head` shipped in `v0.1.2`. Root-CA signed registries, payload-hash dissent, and one-shot `authorize_action()` shipped in `v0.1.3`. Mandatory Root CA pinning (`expected_root_pubkey_hex`) and monotonic `snapshot_seq` anti-rollback shipped in `v0.1.4`. Equal-`snapshot_seq` split-view digest pinning, persistent `SqliteSignedHashChainLedger` in `AntBus.production()`, Policy DSL `dissent_count`, and CLI `--identities`/`--root-pubkey` revocation checks ship in **`v0.1.5`**.
 >
 > **When to use AntWire (and when NOT to):**
 > - **Use `FeedbackCatchGuard` standalone (5 lines, zero crypto)** if you only want to stop an agent from burning tokens on identical/oscillating failed retries.
@@ -79,6 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ("worker_a", "PRODUCER", "family_alpha"),
         ("san_1", "SANITIZER", "deterministic_ast"),
         ("verifier_b", "VERIFIER", "family_beta"),
+        ("verifier_c", "VERIFIER", "family_gamma"),
         ("policy_gate", "GATE", "deterministic_policy"),
     ]:
         kp = EnclaveKeyPair.generate(aid, role=role, model_family=fam)
@@ -106,48 +107,67 @@ with tempfile.TemporaryDirectory() as tmp:
     san_key = EnclaveKeyPair.load_key(wd / "san_1.key.json")
     wire_sanitized = AntBus(san_reg).sanitize(AntPacket.from_json(wire_untrusted), san_key).to_json()
 
-    # --- Step D: Process 3 (Verifier — holds ONLY verifier_b.key.json + shared replay store) ---
+    # --- Step D1 & D2: Two Independent Cross-Family Verifiers (shared replay store, disjoint sources) ---
     ver_store = SqliteReplayStore(replay_db)
     ver_reg = AgentKeyRegistry.load_identities_json(
         wd / "identities.json",
         expected_root_pubkey_hex=root_pub_hex,
         replay_store=ver_store,
     )
-    ver_key = EnclaveKeyPair.load_key(wd / "verifier_b.key.json")
+    ver_b_key = EnclaveKeyPair.load_key(wd / "verifier_b.key.json")
+    ver_c_key = EnclaveKeyPair.load_key(wd / "verifier_c.key.json")
     try:
-        cert = EvidenceCertificate(
+        cert_b = EvidenceCertificate(
             method="isolated_sandbox_exec",
             oracle_version="pytest-8.3",
             evidence_digest_sha256=sha256_canonical({"passed": True, "tests": 12}),
             source_ids=("src:independent_ci_runner",),
         )
-        wire_verified = AntBus(ver_reg, replay_store=ver_store).verify(
+        pkt_v1 = AntBus(ver_reg, replay_store=ver_store).verify(
             AntPacket.from_json(wire_sanitized),
-            verifier=ver_key,
+            verifier=ver_b_key,
             eut_state=EutState.RESOLVED,
-            evidence=cert,
+            evidence=cert_b,
+        )
+        cert_c = EvidenceCertificate(
+            method="cross_family_counterexample_audit",
+            oracle_version="verifier-c-1.0",
+            evidence_digest_sha256=sha256_canonical({"passed": True, "counterexamples": 0}),
+            source_ids=("src:independent_audit_model",),
+        )
+        wire_verified = AntBus(ver_reg, replay_store=ver_store).verify(
+            pkt_v1,
+            verifier=ver_c_key,
+            eut_state=EutState.RESOLVED,
+            evidence=cert_c,
         ).to_json()
     finally:
         ver_store.close()
 
-    # --- Step E: Process 4 (Policy Gate — holds ONLY policy_gate.key.json + shared replay store) ---
+    # --- Step E: Process 4 (Policy Gate — AntBus.production + ADMIT + one-shot ACT_IRREVERSIBLE) ---
+    gate_key = EnclaveKeyPair.load_key(wd / "policy_gate.key.json")
     gate_store = SqliteReplayStore(replay_db)
     gate_reg = AgentKeyRegistry.load_identities_json(
         wd / "identities.json",
         expected_root_pubkey_hex=root_pub_hex,
         replay_store=gate_store,
     )
-    gate_key = EnclaveKeyPair.load_key(wd / "policy_gate.key.json")
+    gate_store.close()
+    gate_bus = AntBus.production(gate_reg, db_path=replay_db, ledger_signer=gate_key)
     try:
-        gate_bus = AntBus(gate_reg, replay_store=gate_store)
         admitted = gate_bus.admit(AntPacket.from_json(wire_verified), gate_signer=gate_key)
         assert admitted.stage == StageName.ADMITTED
 
+        # REQUIRED before any irreversible mutation (file write, git push, deploy):
+        # Enforces >= 2 distinct cross-family verifiers and one-shot execution per (packet_id, action).
+        auth = gate_bus.authorize_action(admitted, action="ACT_IRREVERSIBLE")
+        assert auth.allowed
+
         tracer = InterModelTracer("release-2027-01", auditor=gate_key)
-        span = tracer.record(admitted, "ADMIT", "ALLOW", "allowed_by_permit")
+        span = tracer.record(admitted, "ACT_IRREVERSIBLE", "ALLOW", auth.reason)
         trace_jsonl = tracer.export_jsonl()
     finally:
-        gate_store.close()
+        gate_bus.replay_store.close()
 
     # --- Step F: External Offline Auditor (has ONLY gate_pub_hex + anchored head hash) ---
     ok, msg, count = verify_jsonl_trace(
