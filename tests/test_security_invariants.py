@@ -444,6 +444,87 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
         g_ast.record_failure("t_3", "fam_a", "x = 2")
         self.assertEqual(len(g_ast._tasks), 2)
 
+    def test_v013_authorize_action_is_one_shot_across_separate_gates(self) -> None:
+        """v0.1.3: ACT_IRREVERSIBLE must be strictly one-shot per (packet_id, action), even across a second Gate sharing SQLite."""
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "shared_action.db"
+            gate1 = AntBus.production(self.reg, db, ledger_signer=self.gate)
+            gate2 = AntBus.production(self.reg, db, ledger_signer=self.gate)
+            try:
+                p1 = gate1.create_packet("act-once-1", self.prod, "cons", {"deploy": "v1"}, producer_source_ids=("s:p",))
+                p2 = gate1.sanitize(p1, self.san)
+                c1 = EvidenceCertificate("oracle", "v1", "a" * 64, source_ids=("s:v1",))
+                c2 = EvidenceCertificate("oracle", "v2", "b" * 64, source_ids=("s:v2",))
+                p3 = gate1.verify(p2, self.vb, EutState.RESOLVED, c1)
+                p3 = gate1.verify(p3, self.vc, EutState.RESOLVED, c2)
+                p4 = gate1.admit(p3, self.gate)
+
+                # First authorization succeeds
+                dec = gate1.authorize_action(p4, "ACT_IRREVERSIBLE")
+                self.assertTrue(dec.allowed)
+                # Second authorization on SAME Gate MUST fail!
+                with self.assertRaises(PolicyDeniedError):
+                    gate1.authorize_action(p4, "ACT_IRREVERSIBLE")
+                # Second authorization on a SEPARATE Gate sharing the SQLite store MUST ALSO fail!
+                with self.assertRaises(PolicyDeniedError):
+                    gate2.authorize_action(p4, "ACT_IRREVERSIBLE")
+            finally:
+                gate1.replay_store.close()  # type: ignore[attr-defined]
+                gate2.replay_store.close()  # type: ignore[attr-defined]
+
+    def test_v013_dissent_persists_across_new_packet_id_for_same_payload(self) -> None:
+        """v0.1.3: Re-submitting an identical rejected payload under a brand-new packet_id MUST still be denied."""
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "shared_dissent.db"
+            bus = AntBus.production(self.reg, db, ledger_signer=self.gate)
+            try:
+                payload = {"patch": "def f(x): return x + 1", "target": "auth.py"}
+                p1 = bus.create_packet("pkt-orig", self.prod, "cons", payload, producer_source_ids=("s:p1",))
+                p2 = bus.sanitize(p1, self.san)
+                bad_cert = EvidenceCertificate("oracle", "v1", "c" * 64, source_ids=("s:v1",))
+                bus.verify(p2, self.vb, EutState.FALSE_RESOLUTION, bad_cert)
+
+                # Attacker wraps the EXACT SAME payload into a brand-new packet_id and tries clean verifiers
+                q1 = bus.create_packet("pkt-fresh-id", self.prod, "cons", payload, producer_source_ids=("s:p2",))
+                q2 = bus.sanitize(q1, self.san)
+                ok_cert = EvidenceCertificate("oracle", "v2", "d" * 64, source_ids=("s:v2",))
+                q3 = bus.verify(q2, self.vc, EutState.RESOLVED, ok_cert)
+                with self.assertRaises(PolicyDeniedError):
+                    bus.admit(q3, self.gate)
+            finally:
+                bus.replay_store.close()  # type: ignore[attr-defined]
+
+    def test_v013_identities_json_revoked_list_is_root_signed(self) -> None:
+        """v0.1.3: Tampering with `revoked` in exported identities.json MUST fail Root-CA signature verification."""
+        import json
+
+        self.reg.revoke(self.vb.agent_id)
+        exported = self.reg.export_identities_json()
+        # Clean signed bundle loads and preserves revocation
+        loaded = AgentKeyRegistry.load_identities_json(exported, expected_root_pubkey_hex=self.root.public_hex())
+        self.assertTrue(loaded.is_revoked(self.vb.agent_id))
+
+        # Attacker strips the revoked agent from `revoked` in JSON -> MUST raise ValueError!
+        tampered = json.loads(exported)
+        tampered["revoked"] = []
+        with self.assertRaises(ValueError):
+            AgentKeyRegistry.load_identities_json(json.dumps(tampered))
+
+        # Attacker strips the registry signature completely -> MUST raise ValueError!
+        unsigned = json.loads(exported)
+        unsigned.pop("registry_signature_ed25519_hex", None)
+        with self.assertRaises(ValueError):
+            AgentKeyRegistry.load_identities_json(json.dumps(unsigned))
+
+    def test_v013_version_and_feedback_catch_hash_mode_contract(self) -> None:
+        """v0.1.3: Version synced and SKILL.md `hash_mode` parameter supported on FeedbackCatchGuard."""
+        import antwire
+        from antwire import FeedbackCatchGuard
+
+        self.assertEqual(antwire.__version__, "0.1.3")
+        g = FeedbackCatchGuard(max_duplicate_repeats=2, max_attempts_per_family=3, hash_mode="ast")
+        self.assertEqual(g.hash_mode, "ast")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 # AntWire — The Communication Fabric for Multi-Agent Intelligence
 
-**AntWire (`v0.1.2` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling Root-CA authenticated, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
+**AntWire (`v0.1.3` — Open RFC & Reference Prototype)** is an open **Epistemic Wire Protocol & Total Policy DSL** enabling Root-CA authenticated, end-to-end encrypted, verifiable communication between heterogeneous AI models, deterministic tools, services, and sensors.
 
 > **One-line positioning:** *FIPA-inspired epistemic semantics + Root-CA identity & Ed25519 attestation + Cedar-inspired total admission policy with cross-family and evidence-source independence controls.*  
 > **Name etymology (`Ant` + `Wire`):** Inspired by an anthill where **thousands of specialized agents across distinct roles** coordinate continuously — every agent needs an **authenticated, role-isolated, end-to-end encrypted channel** (`Ed25519` + `X25519/AES-256-GCM`), otherwise spoofing or cross-role eavesdropping plunges the system into chaos and leaves the central coordinator starved of verified inputs or exposed to corrupted signals. **`Wire`** is that cryptographic communication fabric and tamper-evident audit layer *(hardware TEE remote attestation and external Witness head-hash checkpointing remain explicit production extensions; the built-in regex/Unicode sanitizer is a deterministic obfuscation pre-filter, not semantic prompt-injection immunity)*.  
@@ -24,9 +24,9 @@ Most multi-agent AI systems coordinate models by passing **unbounded, unsigned f
 
 ---
 
-## Core Design Pillars (v0.1.2)
+## Core Design Pillars (v0.1.3)
 
-| Pillar | Mechanism in AntWire v0.1.2 | Security / Engineering Role |
+| Pillar | Mechanism in AntWire v0.1.3 | Security / Engineering Role |
 |---|---|---|
 | **1. Stateless Typed Envelopes** | Immutable canonical JSON (`AntPacket[Stage]`) with TTL + stateful Gate replay guard | Removes unbounded free-text chat history and blocks duplicate admission replays |
 | **2. Root-CA Authenticated Identity & Revocation** | `RootAuthority` signs `AgentIdentity` (`pubkey + role + model_family + model_card_sha256`); `AgentKeyRegistry.revoke(agent_id)` enforces `any_signer_revoked` fail-closed | Prevents workers from self-declaring privileged roles (`GATE`/`VERIFIER`) or spoofing families, and blocks revoked keys locally *(software Root CA + registry revocation in v0.1.2; hardware TEE and distributed CRL/OCSP/short-lived SPIFFE SVIDs remain production extensions)* |

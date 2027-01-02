@@ -23,6 +23,7 @@ from .types import (
     Sanitized,
     StageName,
     Untrusted,
+    sha256_canonical,
 )
 
 DEFAULT_INJECTION_PATTERNS = (
@@ -62,17 +63,21 @@ class ReplayStore(Protocol):
     def try_claim(self, packet_id: str, admitted_at: float) -> bool: ...
     def release(self, packet_id: str) -> None: ...
     def record(self, packet_id: str, admitted_at: float) -> None: ...
-    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None: ...
-    def has_dissent(self, packet_id: str) -> bool: ...
+    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float, payload_sha256: str | None = None) -> None: ...
+    def has_dissent(self, packet_id: str, payload_sha256: str | None = None) -> bool: ...
+    def try_claim_action(self, packet_id: str, action: str, authorized_at: float) -> bool: ...
+    def release_action(self, packet_id: str, action: str) -> None: ...
 
 
 class InMemoryReplayStore:
-    """Thread-safe ephemeral in-memory replay & dissent store (for single-process tests/demos)."""
+    """Thread-safe ephemeral in-memory replay, dissent, and one-shot action store (for single-process tests/demos)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._seen: set[str] = set()
         self._dissents: set[str] = set()
+        self._payload_dissents: set[str] = set()
+        self._actions: set[tuple[str, str]] = set()
 
     def contains(self, packet_id: str) -> bool:
         with self._lock:
@@ -93,17 +98,35 @@ class InMemoryReplayStore:
         with self._lock:
             self._seen.add(packet_id)
 
-    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None:
+    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float, payload_sha256: str | None = None) -> None:
         with self._lock:
             self._dissents.add(packet_id)
+            if payload_sha256:
+                self._payload_dissents.add(payload_sha256)
 
-    def has_dissent(self, packet_id: str) -> bool:
+    def has_dissent(self, packet_id: str, payload_sha256: str | None = None) -> bool:
         with self._lock:
-            return packet_id in self._dissents
+            if packet_id in self._dissents:
+                return True
+            if payload_sha256 and payload_sha256 in self._payload_dissents:
+                return True
+            return False
+
+    def try_claim_action(self, packet_id: str, action: str, authorized_at: float) -> bool:
+        with self._lock:
+            key = (packet_id, action)
+            if key in self._actions:
+                return False
+            self._actions.add(key)
+            return True
+
+    def release_action(self, packet_id: str, action: str) -> None:
+        with self._lock:
+            self._actions.discard((packet_id, action))
 
 
 class SqliteReplayStore:
-    """Zero-dependency atomic SQLite replay & dissent store surviving restarts and concurrent multi-Gate races."""
+    """Zero-dependency atomic SQLite replay, dissent, and one-shot action store surviving restarts & multi-Gate races."""
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = str(db_path)
@@ -120,6 +143,16 @@ class SqliteReplayStore:
                     "CREATE TABLE IF NOT EXISTS packet_dissents ("
                     "packet_id TEXT NOT NULL, verifier_id TEXT NOT NULL, eut_state TEXT NOT NULL, ts REAL NOT NULL, "
                     "PRIMARY KEY (packet_id, verifier_id, eut_state))"
+                )
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS payload_dissents ("
+                    "payload_sha256 TEXT NOT NULL, verifier_id TEXT NOT NULL, eut_state TEXT NOT NULL, ts REAL NOT NULL, "
+                    "PRIMARY KEY (payload_sha256, verifier_id, eut_state))"
+                )
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS authorized_actions ("
+                    "packet_id TEXT NOT NULL, action TEXT NOT NULL, authorized_at REAL NOT NULL, "
+                    "PRIMARY KEY (packet_id, action))"
                 )
                 break
             except sqlite3.OperationalError:
@@ -162,7 +195,7 @@ class SqliteReplayStore:
                 self._conn.execute("ROLLBACK")
                 raise
 
-    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float) -> None:
+    def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float, payload_sha256: str | None = None) -> None:
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
@@ -170,19 +203,71 @@ class SqliteReplayStore:
                     "INSERT OR IGNORE INTO packet_dissents (packet_id, verifier_id, eut_state, ts) VALUES (?, ?, ?, ?)",
                     (packet_id, verifier_id, eut_state, float(ts)),
                 )
+                if payload_sha256:
+                    self._conn.execute(
+                        "INSERT OR IGNORE INTO payload_dissents (payload_sha256, verifier_id, eut_state, ts) VALUES (?, ?, ?, ?)",
+                        (payload_sha256, verifier_id, eut_state, float(ts)),
+                    )
                 self._conn.execute("COMMIT")
             except Exception:
                 self._conn.execute("ROLLBACK")
                 raise
 
-    def has_dissent(self, packet_id: str) -> bool:
+    def has_dissent(self, packet_id: str, payload_sha256: str | None = None) -> bool:
         with self._lock:
             cur = self._conn.execute("SELECT 1 FROM packet_dissents WHERE packet_id = ? LIMIT 1", (packet_id,))
-            return cur.fetchone() is not None
+            if cur.fetchone() is not None:
+                return True
+            if payload_sha256:
+                cur2 = self._conn.execute("SELECT 1 FROM payload_dissents WHERE payload_sha256 = ? LIMIT 1", (payload_sha256,))
+                if cur2.fetchone() is not None:
+                    return True
+            return False
+
+    def try_claim_action(self, packet_id: str, action: str, authorized_at: float) -> bool:
+        """Atomically claims one-shot execution right for `(packet_id, action)` across concurrent Gate processes."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "INSERT OR IGNORE INTO authorized_actions (packet_id, action, authorized_at) VALUES (?, ?, ?)",
+                    (packet_id, action, float(authorized_at)),
+                )
+                won = cur.rowcount == 1
+                self._conn.execute("COMMIT")
+                return won
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    def release_action(self, packet_id: str, action: str) -> None:
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "DELETE FROM authorized_actions WHERE packet_id = ? AND action = ?",
+                    (packet_id, action),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
 
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+
+def _packet_payload_digest(packet: AntPacket[Any]) -> str:
+    """Canonical SHA-256 digest of packet payload + encrypted ciphertext digest (independent of `packet_id`)."""
+    return sha256_canonical(
+        {
+            "payload": packet.payload,
+            "encrypted_ciphertext_sha256": (
+                packet.encrypted_payload.ciphertext_sha256 if packet.encrypted_payload is not None else None
+            ),
+        }
+    )
 
 # Common Cyrillic & Greek confusable homoglyphs mapped to ASCII Latin for injection-pattern scanning only
 # (original clean multilingual text is NEVER mutated, and legitimate RU/RO/EN text passes untouched).
@@ -475,7 +560,7 @@ class AntBus:
         ver_atts = [a for a in packet.attestations if a.stage == StageName.ORTHOGONALLY_VERIFIED]
         resolved_ver_atts = [a for a in ver_atts if a.eut_state == EutState.RESOLVED]
         any_verifier_dissent = any(a.eut_state != EutState.RESOLVED for a in ver_atts) or self.replay_store.has_dissent(
-            packet.packet_id
+            packet.packet_id, payload_sha256=_packet_payload_digest(packet)
         )
         verifier_families = {a.signer_family for a in resolved_ver_atts}
         same_family_verified = any(a.signer_family == canonical_prod_family for a in ver_atts)
@@ -628,12 +713,14 @@ class AntBus:
             attestations=packet.attestations + (att,),
         )
         if eut_state != EutState.RESOLVED:
-            # Persist negative/uncertain verdict per packet_id so earlier pre-rejection copies cannot be shopped around!
+            # Persist negative/uncertain verdict by BOTH packet_id AND canonical payload SHA-256
+            # so neither earlier copies nor re-wrapped packets with a fresh packet_id can bypass dissent!
             self.replay_store.record_dissent(
                 out.packet_id,
                 verifier.agent_id,
                 eut_state.value,
                 time.time() if now is None else now,
+                payload_sha256=_packet_payload_digest(out),
             )
         self.ledger.append(
             "packet_verified",
@@ -655,9 +742,12 @@ class AntBus:
         and shop an earlier copy to another verifier.
         """
         self.verify_attestation_chain(packet)
+        p_digest = _packet_payload_digest(packet)
         for att in packet.attestations:
             if att.stage == StageName.ORTHOGONALLY_VERIFIED and att.eut_state != EutState.RESOLVED:
-                self.replay_store.record_dissent(packet.packet_id, att.signer_id, att.eut_state.value, att.timestamp)
+                self.replay_store.record_dissent(
+                    packet.packet_id, att.signer_id, att.eut_state.value, att.timestamp, payload_sha256=p_digest
+                )
 
     def admit(
         self,
@@ -717,7 +807,7 @@ class AntBus:
         action: str = "ACT_IRREVERSIBLE",
         now: float | None = None,
     ) -> PolicyDecision:
-        """Consumer-side enforcement verifying full Ed25519 chain + policy before executing downstream actions."""
+        """Consumer-side one-shot enforcement verifying full Ed25519 chain + policy + atomic `(packet_id, action)` claim."""
         self.verify_attestation_chain(packet, now=now)
         ctx = self.build_policy_context(packet, now=now)
         dec = self.policy.evaluate(action, ctx)
@@ -727,5 +817,15 @@ class AntBus:
                 {"packet_id": packet.packet_id, "action": action, "reason": dec.reason, "forbids": list(dec.matched_forbids)},
             )
             raise PolicyDeniedError(f"{action} denied ({dec.reason}): {dec.matched_forbids}")
-        self.ledger.append("action_authorized", {"packet_id": packet.packet_id, "action": action})
-        return dec
+        ts_auth = time.time() if now is None else now
+        if not self.replay_store.try_claim_action(packet.packet_id, action, ts_auth):
+            self.ledger.append("action_denied_replay", {"packet_id": packet.packet_id, "action": action})
+            raise PolicyDeniedError(
+                f"Action replay detected: ({packet.packet_id!r}, {action!r}) was already authorized."
+            )
+        try:
+            self.ledger.append("action_authorized", {"packet_id": packet.packet_id, "action": action})
+            return dec
+        except Exception:
+            self.replay_store.release_action(packet.packet_id, action)
+            raise

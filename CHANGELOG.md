@@ -3,18 +3,20 @@
 All notable changes to **AntWire** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.3] — 2027-01-02
+
+### Security & Fixed
+- **One-shot `authorize_action()` enforcement:** added atomic `authorized_actions(packet_id, action)` persistence in `SqliteReplayStore` and `InMemoryReplayStore` (`try_claim_action` / `release_action`), preventing repeated execution of `ACT_IRREVERSIBLE` from the same admitted packet even across separate Gate instances sharing SQLite.
+- **Payload-hash dissent persistence:** `record_dissent()` and `has_dissent()` now track both `packet_id` and canonical `payload_sha256` (`payload_dissents` table in `SqliteReplayStore`), blocking bypass attempts that re-submit a rejected payload under a fresh `packet_id`.
+- **Root-CA signed registry bundles (`identities.json`):** `AgentKeyRegistry.export_identities_json()` now signs the entire registry payload (including the `revoked` list and `identities`) with the Root CA Ed25519 key (`registry_signature_ed25519_hex`), and `load_identities_json()` verifies the signature (plus optional `expected_root_pubkey_hex` pinning), failing closed on any revocation-list tampering.
+- **PyPI / `SKILL.md` API parity:** synced `FeedbackCatchGuard(..., hash_mode="ast", max_tasks=10_000)` to PyPI `0.1.3` alongside 4 new adversarial regression tests (`57/57 pytest` passing).
 
 ### Added
-- `SECURITY.md` with responsible disclosure policy, supported versions, and explicit in-scope vs out-of-scope trust boundaries.
-- `CHANGELOG.md` and canonical `Apache-2.0` `LICENSE` (SPDX verified via GitHub API).
-- `docs/API_QUICK_REFERENCE.md` compact machine-oriented public API contract and non-equivalence invariants.
-- `docs/CRYPTO_AND_ENCRYPTION.md` explicit Key Revocation procedure & production extension boundaries.
-- `benchmarks/PLUGIN_INTEGRATION_BENCHMARK_v0.1.md`, reproducible opaque CI harnesses (`benchmarks/ci_harnesses/`), and live 3-lab cloud Kaggle Model Proxy benchmark (`benchmarks/run_cloud_3lab_antwire_benchmark.py`).
+- `SECURITY.md`, canonical `Apache-2.0` `LICENSE`, `CHANGELOG.md`, `docs/API_QUICK_REFERENCE.md`, and Key Revocation section in `docs/CRYPTO_AND_ENCRYPTION.md`.
+- Live cloud multi-lab benchmarks (`Google + OpenAI + Anthropic + Alibaba + NVIDIA + Poolside`): `CLOUD_3LAB_RESULTS_v0.1.md`, `CLOUD_3LAB_QUORUM_AND_NIM_RESULTS_v0.1.md`, and `CLOUD_5LAB_QUORUM_AND_PERSUASION_v0.1.md` (`243/243` verified claims).
 
 ### Changed
-- Optimized `integrations/antigravity-plugin/skills/antwire/SKILL.md` with a `v0.1.2` API cheatsheet and *Integration Efficiency* fast-path (preserving source inspection for security audits), reducing `Carbon High` cumulative auto-discovery input context by `−93.8%` in live ablation.
-- Hardened `integrations/antigravity-plugin/hooks/antwire_pretool_gate.py` (removed unsigned local receipt bypass; closed 7 destructive-command regex bypasses) and `antwire_mcp_server.py` (added `ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX` Root CA pinning and explicit `dry_run_only: true` policy labeling).
+- Optimized `integrations/antigravity-plugin/skills/antwire/SKILL.md` (`−93.8%` cumulative auto-discovery tokens on `Carbon High`) and hardened `antwire_pretool_gate.py` / `antwire_mcp_server.py`.
 
 ## [0.1.2] — 2027-01-01
 
