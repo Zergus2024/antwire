@@ -204,7 +204,14 @@ class EnclaveKeyPair:
 class AgentKeyRegistry:
     """Public-key trust store verifying Root-CA identity attestations and tracking revocations."""
 
-    def __init__(self, root_authority: RootAuthority | None = None, *, root_issuer_id: str | None = None, root_pubkey_hex: str | None = None) -> None:
+    def __init__(
+        self,
+        root_authority: RootAuthority | None = None,
+        *,
+        root_issuer_id: str | None = None,
+        root_pubkey_hex: str | None = None,
+        initial_snapshot_seq: int = 0,
+    ) -> None:
         self._root_authority: RootAuthority | None = root_authority
         if root_authority is not None:
             self._root_pubkey = Ed25519PublicKey.from_public_bytes(root_authority.public_bytes())
@@ -214,9 +221,11 @@ class AgentKeyRegistry:
             self._root_issuer_id = root_issuer_id
         else:
             raise ValueError("Provide either root_authority or both root_issuer_id and root_pubkey_hex.")
+        if int(initial_snapshot_seq) < 0:
+            raise ValueError("initial_snapshot_seq must be >= 0.")
         self._identities: dict[str, AgentIdentity] = {}
         self._revoked: set[str] = set()
-        self._snapshot_seq: int = 0
+        self._snapshot_seq: int = int(initial_snapshot_seq)
 
     @property
     def snapshot_seq(self) -> int:
@@ -277,11 +286,12 @@ class AgentKeyRegistry:
         elif root_pub_hex.lower() != expected_root_pubkey_hex.strip().lower():
             raise ValueError("Registry root_pubkey_hex does not match pinned expected_root_pubkey_hex.")
         reg = cls.from_root_pubkey_hex(d["root_issuer_id"], root_pub_hex)
+        body = {k: d[k] for k in d if k != "registry_signature_ed25519_hex"}
+        body_sha256 = sha256_canonical(body)
         if require_signed_registry:
             sig_hex = d.get("registry_signature_ed25519_hex")
             if not sig_hex:
                 raise ValueError("Missing Root-CA registry_signature_ed25519_hex (unsigned revocation list rejected).")
-            body = {k: d[k] for k in d if k != "registry_signature_ed25519_hex"}
             try:
                 reg._root_pubkey.verify(bytes.fromhex(str(sig_hex)), canonical_json_bytes(body))
             except (ValueError, InvalidSignature) as exc:
@@ -292,10 +302,14 @@ class AgentKeyRegistry:
                 f"Registry snapshot rollback detected: snapshot_seq={snap_seq} < min_snapshot_seq={min_snapshot_seq}."
             )
         if replay_store is not None and hasattr(replay_store, "check_and_advance_registry_seq"):
-            prev_min = replay_store.check_and_advance_registry_seq(root_pub_hex.lower(), snap_seq)
+            try:
+                prev_min = replay_store.check_and_advance_registry_seq(root_pub_hex.lower(), snap_seq, body_sha256)
+            except TypeError:
+                prev_min = replay_store.check_and_advance_registry_seq(root_pub_hex.lower(), snap_seq)
             if prev_min is None:
                 raise ValueError(
-                    f"Registry snapshot rollback detected in persistent store: snapshot_seq={snap_seq} is older than previously seen snapshot."
+                    f"Registry snapshot rollback or equal-seq equivocation detected in persistent store: "
+                    f"snapshot_seq={snap_seq} (sha256={body_sha256[:16]}...)."
                 )
         for item in d["identities"]:
             reg.register(AgentIdentity.from_dict(item))

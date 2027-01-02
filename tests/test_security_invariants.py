@@ -526,11 +526,11 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
             )
 
     def test_v014_version_and_feedback_catch_hash_mode_contract(self) -> None:
-        """v0.1.4: Version synced and SKILL.md `hash_mode` parameter supported on FeedbackCatchGuard."""
+        """v0.1.5: Version synced and SKILL.md `hash_mode` parameter supported on FeedbackCatchGuard."""
         import antwire
         from antwire import FeedbackCatchGuard
 
-        self.assertEqual(antwire.__version__, "0.1.4")
+        self.assertEqual(antwire.__version__, "0.1.5")
         g = FeedbackCatchGuard(max_duplicate_repeats=2, max_attempts_per_family=3, hash_mode="ast")
         self.assertEqual(g.hash_mode, "ast")
 
@@ -602,6 +602,182 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
                 self.assertEqual(reloaded.snapshot_seq, seq_after)
             finally:
                 s2.close()
+
+    def test_v015_equal_snapshot_seq_equivocation_rejected_and_ca_restart_initial_seq(self) -> None:
+        """v0.1.5: Two DIFFERENT signed snapshots with EQUAL snapshot_seq MUST be rejected; CA restart uses initial_snapshot_seq."""
+        root = RootAuthority.generate("eq_ca")
+        r1 = AgentKeyRegistry(root)
+        r2 = AgentKeyRegistry(root)
+        k1 = EnclaveKeyPair.generate("a1", "VERIFIER", "f1")
+        k2 = EnclaveKeyPair.generate("a2", "VERIFIER", "f2")
+        k3 = EnclaveKeyPair.generate("a3", "VERIFIER", "f3")
+        id1, id2, id3 = root.issue_identity(k1), root.issue_identity(k2), root.issue_identity(k3)
+
+        # r1 has 2 registers + 1 revoke -> snapshot_seq == 3 (with a2 revoked)
+        r1.register(id1)
+        r1.register(id2)
+        r1.revoke("a2")
+        snap_revoked = r1.export_identities_json()
+
+        # r2 has 3 registers + 0 revokes -> ALSO snapshot_seq == 3 (with a2 NOT revoked!)
+        r2.register(id1)
+        r2.register(id2)
+        r2.register(id3)
+        snap_unrevoked = r2.export_identities_json()
+        self.assertEqual(r1.snapshot_seq, 3)
+        self.assertEqual(r2.snapshot_seq, 3)
+
+        with tempfile.TemporaryDirectory() as td:
+            store = SqliteReplayStore(Path(td) / "eq.db")
+            try:
+                AgentKeyRegistry.load_identities_json(snap_revoked, expected_root_pubkey_hex=root.public_hex(), replay_store=store)
+                # Same seq == 3 with DIFFERENT body MUST fail closed (equivocation / split-view blocked!)
+                with self.assertRaises(ValueError):
+                    AgentKeyRegistry.load_identities_json(snap_unrevoked, expected_root_pubkey_hex=root.public_hex(), replay_store=store)
+
+                # Restarted CA using initial_snapshot_seq=3 smoothly advances to seq=5
+                r_restarted = AgentKeyRegistry(root, initial_snapshot_seq=3)
+                r_restarted.register(id1)
+                r_restarted.register(id3)
+                snap_next = r_restarted.export_identities_json()
+                self.assertEqual(r_restarted.snapshot_seq, 5)
+                loaded_next = AgentKeyRegistry.load_identities_json(snap_next, expected_root_pubkey_hex=root.public_hex(), replay_store=store)
+                self.assertEqual(loaded_next.snapshot_seq, 5)
+            finally:
+                store.close()
+
+    def test_v015_policy_dsl_dissent_count_native_2of3_majority_admit(self) -> None:
+        """v0.1.5: `dissent_count` enables native 2-of-3 majority quorum through bus.admit() while blocking 1-of-3."""
+        majority_dsl = (
+            'permit READ when expired == false and any_signer_revoked == false;\n'
+            'permit SANITIZE when stage == "UNTRUSTED" and expired == false and any_signer_revoked == false;\n'
+            'permit VERIFY when stage == "SANITIZED" and expired == false and any_signer_revoked == false;\n'
+            'permit ADMIT when stage == "ORTHOGONALLY_VERIFIED" and verifier_count >= 2 and distinct_verifier_families >= 2 '
+            'and dissent_count <= 1 and has_evidence_certificate == true;\n'
+            'forbid ADMIT when same_family_verified == true;\n'
+            'forbid ADMIT when shared_source_overlap == true;\n'
+            'forbid ADMIT when expired == true;\n'
+            'forbid ADMIT when any_signer_revoked == true;\n'
+            'forbid ADMIT when dissent_count >= 2;\n'
+        )
+        vd = EnclaveKeyPair.generate("ver_d", "VERIFIER", "family_d")
+        self.reg.register(self.root.issue_identity(vd))
+        eng = PolicyEngine.from_dsl(majority_dsl)
+        bus = AntBus(self.reg, policy=eng)
+
+        # Case 1: 2 RESOLVED (vb, vc) + 1 FALSE_RESOLUTION (vd) -> dissent_count=1 -> ADMITTED by 2-of-3 majority!
+        p = bus.create_packet("maj-ok", self.prod, "cons", {"x": 1}, producer_source_ids=("src:p",))
+        p = bus.sanitize(p, self.san)
+        p = bus.verify(p, self.vb, EutState.RESOLVED, self._cert("src:vb"))
+        p = bus.verify(p, vd, EutState.FALSE_RESOLUTION, self._cert("src:vd"))
+        p = bus.verify(p, self.vc, EutState.RESOLVED, self._cert("src:vc"))
+        adm = bus.admit(p, self.gate)
+        self.assertEqual(adm.stage, StageName.ADMITTED)
+
+        # Case 2: 1 RESOLVED (vb) + 2 FALSE_RESOLUTION (vc, vd) -> dissent_count=2 -> DENIED!
+        q = bus.create_packet("maj-fail", self.prod, "cons", {"x": 2}, producer_source_ids=("src:p2",))
+        q = bus.sanitize(q, self.san)
+        q = bus.verify(q, self.vb, EutState.RESOLVED, self._cert("src:vb2"))
+        q = bus.verify(q, self.vc, EutState.FALSE_RESOLUTION, self._cert("src:vc2"))
+        q = bus.verify(q, vd, EutState.FALSE_RESOLUTION, self._cert("src:vd2"))
+        with self.assertRaises(PolicyDeniedError):
+            bus.admit(q, self.gate)
+
+    def test_v015_production_bus_persists_signed_ledger_across_restarts(self) -> None:
+        """v0.1.5: AntBus.production() persists Ed25519-signed hash-chain ledger in SQLite across restarts."""
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "prod_ledger.db"
+            b1 = AntBus.production(self.reg, db, ledger_signer=self.gate)
+            try:
+                p = b1.create_packet("led-1", self.prod, "cons", {"v": 1}, producer_source_ids=("src:p",))
+                p = b1.sanitize(p, self.san)
+                p = b1.verify(p, self.vb, EutState.RESOLVED, self._cert("src:v"))
+                b1.admit(p, self.gate)
+                n1 = len(b1.ledger.entries)
+                self.assertGreaterEqual(n1, 4)
+            finally:
+                b1.replay_store.close()  # type: ignore[attr-defined]
+
+            # Restarted AntBus.production() reloads prior chain and appends seamlessly
+            b2 = AntBus.production(self.reg, db, ledger_signer=self.gate)
+            try:
+                self.assertEqual(len(b2.ledger.entries), n1)
+                self.assertTrue(b2.ledger.verify_chain(self.reg))
+                q = b2.create_packet("led-2", self.prod, "cons", {"v": 2}, producer_source_ids=("src:p2",))
+                self.assertEqual(len(b2.ledger.entries), n1 + 1)
+                self.assertTrue(b2.ledger.verify_chain(self.reg))
+            finally:
+                b2.replay_store.close()  # type: ignore[attr-defined]
+
+    def test_v015_cli_verify_with_identities_enforces_revocation(self) -> None:
+        """v0.1.5: CLI `antwire verify --identities --root-pubkey` enforces revocation and role checks."""
+        from antwire import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            wd = Path(td)
+            tr = InterModelTracer("cli-test", auditor=self.gate)
+            p = AntBus(self.reg).create_packet("c1", self.prod, "cons", {"k": 1}, producer_source_ids=("src:p",))
+            sp = tr.record(p, "ADMIT", "ALLOW", "ok")
+            tfile = wd / "trace.jsonl"
+            tfile.write_text(tr.export_jsonl(), encoding="utf-8")
+
+            id_active = wd / "ids_active.json"
+            id_active.write_text(self.reg.export_identities_json(), encoding="utf-8")
+            rc_ok = cli.main([
+                "verify", str(tfile),
+                "--identities", str(id_active),
+                "--root-pubkey", self.root.public_hex(),
+                "--expected-head", sp.span_sha256,
+            ])
+            self.assertEqual(rc_ok, 0)
+
+            # Now revoke the gate auditor in a fresh registry snapshot -> CLI MUST return 1!
+            self.reg.revoke(self.gate.agent_id)
+            id_rev = wd / "ids_revoked.json"
+            id_rev.write_text(self.reg.export_identities_json(), encoding="utf-8")
+            rc_rev = cli.main([
+                "verify", str(tfile),
+                "--identities", str(id_rev),
+                "--root-pubkey", self.root.public_hex(),
+                "--expected-head", sp.span_sha256,
+            ])
+            self.assertEqual(rc_rev, 1)
+
+    def test_v015_mcp_verify_trace_warns_when_root_unpinned(self) -> None:
+        """v0.1.5: MCP tool_verify_trace MUST emit VERIFIED_UNPINNED_ROOT_WARNING when identities_path is unpinned."""
+        import os
+        import sys
+
+        srv_dir = Path(__file__).resolve().parents[1] / "integrations" / "antigravity-plugin" / "server"
+        if not srv_dir.exists():
+            self.skipTest("integrations/antigravity-plugin not present in isolated sdist/wheel")
+        if str(srv_dir) not in sys.path:
+            sys.path.insert(0, str(srv_dir))
+        import antwire_mcp_server as srv  # type: ignore[import-not-found]
+
+        with tempfile.TemporaryDirectory() as td:
+            wd = Path(td)
+            tr = InterModelTracer("mcp-warn", auditor=self.gate)
+            p = AntBus(self.reg).create_packet("m1", self.prod, "cons", {"k": 1}, producer_source_ids=("src:p",))
+            sp = tr.record(p, "ADMIT", "ALLOW", "ok")
+            tfile = wd / "trace.jsonl"
+            tfile.write_text(tr.export_jsonl(), encoding="utf-8")
+            idfile = wd / "ids.json"
+            idfile.write_text(self.reg.export_identities_json(), encoding="utf-8")
+
+            old_env = os.environ.pop("ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX", None)
+            try:
+                app = srv.AntWireMcpRuntime(wd)
+                res = app.tool_verify_trace({
+                    "trace_path": str(tfile),
+                    "identities_path": str(idfile),
+                    "expected_head_sha256": sp.span_sha256,
+                })
+                self.assertIn("VERIFIED_UNPINNED_ROOT_WARNING", res["content"][0]["text"])
+                self.assertTrue(res["structuredContent"]["trace_view"]["unpinned_root_warning"])
+            finally:
+                if old_env is not None:
+                    os.environ["ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX"] = old_env
 
 
 if __name__ == "__main__":

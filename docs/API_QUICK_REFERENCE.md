@@ -1,4 +1,4 @@
-# AntWire `v0.1.4` — API Quick Reference
+# AntWire `v0.1.5` — API Quick Reference
 
 Compact machine- and developer-oriented contract for integrating `antwire` without reading internal package source files.
 *(Inspect package source only when: (1) this reference is insufficient, (2) runtime behavior contradicts docs, or (3) a security audit / implementation review is explicitly requested.)*
@@ -31,7 +31,7 @@ Never treat these operations as interchangeable:
 
 ---
 
-## 3. Public Classes & Minimal Signatures (`v0.1.4`)
+## 3. Public Classes & Minimal Signatures (`v0.1.5`)
 
 ### Keys & Root CA (`antwire.crypto`)
 ```python
@@ -43,13 +43,13 @@ kp = EnclaveKeyPair.generate(agent_id="ver_c1", role="VERIFIER", model_family="f
 kp.save_key("/secure/ver_c1.key.json")           # atomic 0o600 on POSIX; prefer KMS/HSM in prod
 kp = EnclaveKeyPair.load_key("/secure/ver_c1.key.json")
 
-reg = AgentKeyRegistry(root)
+reg = AgentKeyRegistry(root, initial_snapshot_seq=0)  # set >0 on CA restarts to preserve persisted high-water marks
 reg.register(root.issue_identity(kp))
 identities_json = reg.export_identities_json()   # Root-CA signed (identities + revoked + snapshot_seq)
 reg = AgentKeyRegistry.load_identities_json(
     "identities.json",
     expected_root_pubkey_hex=root_pub_hex,       # mandatory by default since v0.1.4 (prevents rogue Root CA)
-    replay_store=sqlite_store,                   # optional persistent anti-rollback high-water mark
+    replay_store=sqlite_store,                   # pins (min_seq, snapshot_sha256): blocks rollback AND same-seq equivocation
 )
 ```
 
@@ -60,7 +60,7 @@ from antwire import AntBus, AntPacket, EutState, EvidenceCertificate
 # Gate host (deterministic code — never an LLM)
 gate_bus = AntBus.production(
     registry=reg,
-    db_path="/var/lib/antwire/replay.db",        # persistent SqliteReplayStore
+    db_path="/var/lib/antwire/replay.db",        # persistent SqliteReplayStore + SqliteSignedHashChainLedger
     ledger_signer=gate_kp,                       # active registered GATE or AUDITOR key
 )
 
@@ -130,6 +130,8 @@ verify_jsonl_trace(jsonl_text, pubkey_hex=gate_kp.ed25519_public_bytes().hex(), 
 ```
 ```bash
 antwire verify trace.jsonl --pubkey <gate_ed25519_hex> --expected-head <anchored_head_sha256>
+# Or enforce Root-CA revocation lists & {GATE, AUDITOR} roles directly:
+antwire verify trace.jsonl --identities identities.json --root-pubkey <root_ca_hex> --expected-head <anchored_head_sha256>
 ```
 
 ---
@@ -139,5 +141,5 @@ antwire verify trace.jsonl --pubkey <gate_ed25519_hex> --expected-head <anchored
 - `antwire_feedback_check`: deterministic `FeedbackCatchGuard` check — call directly instead of simulating AST/duplicate counts mentally.
 - `antwire_evaluate_policy`: Policy DSL **dry-run** (`dry_run_only: true`, not cryptographic authorization).
 - `antwire_inspect_packet`: verifies packet structure/chain (`ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX` pins trusted Root CA).
-- `antwire_verify_trace`: verifies `trace.jsonl` Ed25519 signatures, chain continuity, and `--expected-head` against tail truncation.
+- `antwire_verify_trace`: verifies `trace.jsonl` Ed25519 signatures, chain continuity, and `--expected-head` against tail truncation (emits `VERIFIED_UNPINNED_ROOT_WARNING` if `identities_path` is passed without `ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX`).
 - `antwire_open_trace_viewer`: opens the interactive Trace & Gate Inspector side pane.

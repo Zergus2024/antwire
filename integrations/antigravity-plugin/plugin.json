@@ -1,7 +1,7 @@
 {
   "name": "antwire",
   "displayName": "AntWire",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Epistemic wire protocol, cryptographic admission gate, retry-loop stagnation guard, and signed trace inspector for multi-agent AI workflows.",
   "author": {
     "name": "Ivan Andrescov",

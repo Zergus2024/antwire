@@ -45,6 +45,7 @@ POLICY_FIELD_TYPES: dict[str, type] = {
     "expired": bool,
     "any_signer_revoked": bool,
     "any_verifier_dissent": bool,
+    "dissent_count": int,
     "same_family_verified": bool,
     "shared_source_overlap": bool,
     "has_evidence_certificate": bool,

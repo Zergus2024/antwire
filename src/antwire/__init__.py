@@ -1,5 +1,5 @@
-"""AntWire v0.1.4 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
-__version__ = "0.1.4"
+"""AntWire v0.1.5 — Epistemic Wire Protocol & Total Policy DSL for Multi-Model AI."""
+__version__ = "0.1.5"
 
 from .bus import (
     AntBus,
@@ -9,6 +9,7 @@ from .bus import (
     ReplayStore,
     SanitizationError,
     SqliteReplayStore,
+    SqliteSignedHashChainLedger,
     VerificationError,
 )
 from .crypto import (
@@ -73,6 +74,7 @@ __all__ = [
     "encrypt_payload",
     "decrypt_payload",
     "SignedHashChainLedger",
+    "SqliteSignedHashChainLedger",
     "DEFAULT_POLICY_DSL",
     "POLICY_FIELD_TYPES",
     "PolicyRule",

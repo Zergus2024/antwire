@@ -3,6 +3,18 @@
 All notable changes to **AntWire** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.1.5] — 2027-01-02
+
+### Security & Fixed
+- **Equal-`snapshot_seq` equivocation guard & CA restart support:** `SqliteReplayStore` and `InMemoryReplayStore` now pin `(min_seq, snapshot_sha256)` per Root CA, rejecting distinct signed registry snapshots that reuse the same `snapshot_seq` (split-view / equivocation attack), while `AgentKeyRegistry(..., initial_snapshot_seq=...)` supports safe Root CA restarts without breaking persisted high-water marks. Clarified in `README.md` that anti-rollback enforcement activates when `replay_store` or `min_snapshot_seq` is supplied.
+- **Persistent multi-process audit ledger in `AntBus.production()`:** added `SqliteSignedHashChainLedger` (`ledger_entries` table inside `SqliteReplayStore` with `BEGIN IMMEDIATE` atomic sequencing) so `AntBus.production()` persists its Ed25519-signed hash-chained audit ledger across process restarts and multi-Gate concurrency instead of keeping ledger entries only in RAM.
+- **Native `dissent_count` predicate in Policy DSL:** added `dissent_count: int` to `POLICY_FIELD_TYPES` and `AntBus.build_policy_context()` (counting unique dissenting verifiers across packet attestations and `ReplayStore`), allowing configurable majority policies (e.g., `2-of-3` with `dissent_count <= 1`) directly inside `PolicyEngine` / `bus.admit()` while keeping the default policy strictly `forbid ADMIT when any_verifier_dissent == true;`.
+- **CLI `--identities` + `--root-pubkey` revocation & role checks:** `antwire verify` now accepts `--identities <file> --root-pubkey <hex>` (plus optional `--min-snapshot-seq` and `--replay-db`), enforcing Root-CA revocation lists and `{GATE, AUDITOR}` role checks directly from the CLI.
+- **Explicit MCP unpinned-root warning:** `antwire_verify_trace` in `antwire_mcp_server.py` now surfaces `VERIFIED_UNPINNED_ROOT_WARNING` (`unpinned_root_warning: true`, `root_pinned: false`) whenever `identities_path` is passed without `ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX`.
+
+### Added
+- Hypothesis property-based fuzzing suite (`1,170+` randomized cases) + true 8-process OS SQLite concurrency race test (`tests/test_hypothesis_and_concurrency.py`) and 5 new `v0.1.5` regression tests (`71/71 pytest` passing).
+
 ## [0.1.4] — 2027-01-02
 
 ### Security & Breaking Changes
@@ -14,8 +26,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 - 2 new adversarial regression tests covering mandatory Root CA pinning, rogue-root rejection, and persistent pre-revocation snapshot rollback (`59/59 pytest` passing).
 - Cloud Benchmark Expansion (`benchmarks/CLOUD_N100_NIM_PERSUASION_AND_OPENROUTER_v0.1.md`, `280/280` verified claims across 25 raw JSON artifacts):
   - Live `N = 100` 3-Lab Cloud Quorum with archived per-task votes (`62` Clean / `38` Buggy, `100/100` Ed25519 trace verified).
-  - Live 4-Model NVIDIA NIM Persuasion Collapse (`\$0.00`, `poolside/laguna-xs-2.1` `0/16 → 13/16` R3 collapse `p = 0.000244`, `13/13` blocked by `AntBus.production`; `15/15` pooled across 8 models / 6 labs, `p = 6.10e-5`).
-  - Live OpenRouter Free-Tier Study (`\$0.00`) with honest fixed `max_rounds=2/3` cap controls and free-tier `HTTP 429` fail-closed verification.
+  - Live 4-Model NVIDIA NIM Persuasion Collapse (`$0.00`, `poolside/laguna-xs-2.1` `0/16 → 13/16` R3 collapse `p = 0.000244`, `13/13` blocked by `AntBus.production`; `15/15` pooled across 8 models / 6 labs, `p = 6.10e-5`).
+  - Live OpenRouter Free-Tier Study (`$0.00`) with honest fixed `max_rounds=2/3` cap controls and free-tier `HTTP 429` fail-closed verification.
 
 ## [0.1.3] — 2027-01-02
 

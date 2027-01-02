@@ -78,7 +78,9 @@ class InMemoryReplayStore:
         self._dissents: set[str] = set()
         self._payload_dissents: set[str] = set()
         self._actions: set[tuple[str, str]] = set()
-        self._registry_seqs: dict[str, int] = {}
+        self._registry_seqs: dict[str, tuple[int, str]] = {}
+        self._dissent_verifiers: dict[str, set[str]] = {}
+        self._payload_dissent_verifiers: dict[str, set[str]] = {}
 
     def contains(self, packet_id: str) -> bool:
         with self._lock:
@@ -102,8 +104,10 @@ class InMemoryReplayStore:
     def record_dissent(self, packet_id: str, verifier_id: str, eut_state: str, ts: float, payload_sha256: str | None = None) -> None:
         with self._lock:
             self._dissents.add(packet_id)
+            self._dissent_verifiers.setdefault(packet_id, set()).add(verifier_id)
             if payload_sha256:
                 self._payload_dissents.add(payload_sha256)
+                self._payload_dissent_verifiers.setdefault(payload_sha256, set()).add(verifier_id)
 
     def has_dissent(self, packet_id: str, payload_sha256: str | None = None) -> bool:
         with self._lock:
@@ -112,6 +116,13 @@ class InMemoryReplayStore:
             if payload_sha256 and payload_sha256 in self._payload_dissents:
                 return True
             return False
+
+    def dissent_verifiers(self, packet_id: str, payload_sha256: str | None = None) -> set[str]:
+        with self._lock:
+            out = set(self._dissent_verifiers.get(packet_id, ()))
+            if payload_sha256:
+                out |= self._payload_dissent_verifiers.get(payload_sha256, set())
+            return out
 
     def try_claim_action(self, packet_id: str, action: str, authorized_at: float) -> bool:
         with self._lock:
@@ -125,12 +136,16 @@ class InMemoryReplayStore:
         with self._lock:
             self._actions.discard((packet_id, action))
 
-    def check_and_advance_registry_seq(self, root_pubkey_hex: str, snapshot_seq: int) -> int | None:
+    def check_and_advance_registry_seq(
+        self, root_pubkey_hex: str, snapshot_seq: int, snapshot_sha256: str = ""
+    ) -> int | None:
         with self._lock:
-            cur = self._registry_seqs.get(root_pubkey_hex, 0)
-            if snapshot_seq < cur:
+            cur_seq, cur_sha = self._registry_seqs.get(root_pubkey_hex, (0, ""))
+            if snapshot_seq < cur_seq:
                 return None
-            self._registry_seqs[root_pubkey_hex] = snapshot_seq
+            if snapshot_seq == cur_seq and cur_sha and snapshot_sha256 and snapshot_sha256 != cur_sha:
+                return None
+            self._registry_seqs[root_pubkey_hex] = (snapshot_seq, snapshot_sha256 or cur_sha)
             return snapshot_seq
 
 
@@ -145,6 +160,7 @@ class SqliteReplayStore:
         for _ in range(10):
             try:
                 self._conn.execute("PRAGMA journal_mode=WAL")
+                self._conn.execute("PRAGMA synchronous=NORMAL")
                 self._conn.execute(
                     "CREATE TABLE IF NOT EXISTS admitted_packets (packet_id TEXT PRIMARY KEY, admitted_at REAL NOT NULL)"
                 )
@@ -165,7 +181,14 @@ class SqliteReplayStore:
                 )
                 self._conn.execute(
                     "CREATE TABLE IF NOT EXISTS registry_snapshots ("
-                    "root_pubkey_hex TEXT PRIMARY KEY, min_seq INTEGER NOT NULL)"
+                    "root_pubkey_hex TEXT PRIMARY KEY, min_seq INTEGER NOT NULL, snapshot_sha256 TEXT NOT NULL DEFAULT '')"
+                )
+                cols = {r[1] for r in self._conn.execute("PRAGMA table_info(registry_snapshots)").fetchall()}
+                if "snapshot_sha256" not in cols:
+                    self._conn.execute("ALTER TABLE registry_snapshots ADD COLUMN snapshot_sha256 TEXT NOT NULL DEFAULT ''")
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS ledger_entries ("
+                    "seq INTEGER PRIMARY KEY, entry_hash TEXT NOT NULL, record_json TEXT NOT NULL)"
                 )
                 break
             except sqlite3.OperationalError:
@@ -237,6 +260,23 @@ class SqliteReplayStore:
                     return True
             return False
 
+    def dissent_verifiers(self, packet_id: str, payload_sha256: str | None = None) -> set[str]:
+        with self._lock:
+            out = {
+                str(r[0])
+                for r in self._conn.execute(
+                    "SELECT DISTINCT verifier_id FROM packet_dissents WHERE packet_id = ?", (packet_id,)
+                ).fetchall()
+            }
+            if payload_sha256:
+                out |= {
+                    str(r[0])
+                    for r in self._conn.execute(
+                        "SELECT DISTINCT verifier_id FROM payload_dissents WHERE payload_sha256 = ?", (payload_sha256,)
+                    ).fetchall()
+                }
+            return out
+
     def try_claim_action(self, packet_id: str, action: str, authorized_at: float) -> bool:
         """Atomically claims one-shot execution right for `(packet_id, action)` across concurrent Gate processes."""
         with self._lock:
@@ -266,24 +306,31 @@ class SqliteReplayStore:
                 self._conn.execute("ROLLBACK")
                 raise
 
-    def check_and_advance_registry_seq(self, root_pubkey_hex: str, snapshot_seq: int) -> int | None:
-        """Persistently enforces monotonic registry `snapshot_seq` per Root CA (blocks pre-revocation rollback)."""
+    def check_and_advance_registry_seq(
+        self, root_pubkey_hex: str, snapshot_seq: int, snapshot_sha256: str = ""
+    ) -> int | None:
+        """Persistently enforces monotonic registry `snapshot_seq` and equal-seq digest pinning per Root CA."""
         with self._lock:
             self._conn.execute("BEGIN IMMEDIATE")
             try:
                 cur = self._conn.execute(
-                    "SELECT min_seq FROM registry_snapshots WHERE root_pubkey_hex = ?",
+                    "SELECT min_seq, snapshot_sha256 FROM registry_snapshots WHERE root_pubkey_hex = ?",
                     (root_pubkey_hex,),
                 )
                 row = cur.fetchone()
-                prev = int(row[0]) if row is not None else 0
-                if snapshot_seq < prev:
+                prev_seq = int(row[0]) if row is not None else 0
+                prev_sha = str(row[1]) if row is not None else ""
+                if snapshot_seq < prev_seq:
                     self._conn.execute("ROLLBACK")
                     return None
+                if snapshot_seq == prev_seq and prev_sha and snapshot_sha256 and snapshot_sha256 != prev_sha:
+                    self._conn.execute("ROLLBACK")
+                    return None
+                new_sha = snapshot_sha256 or prev_sha
                 self._conn.execute(
-                    "INSERT INTO registry_snapshots (root_pubkey_hex, min_seq) VALUES (?, ?) "
-                    "ON CONFLICT(root_pubkey_hex) DO UPDATE SET min_seq = excluded.min_seq",
-                    (root_pubkey_hex, int(snapshot_seq)),
+                    "INSERT INTO registry_snapshots (root_pubkey_hex, min_seq, snapshot_sha256) VALUES (?, ?, ?) "
+                    "ON CONFLICT(root_pubkey_hex) DO UPDATE SET min_seq = excluded.min_seq, snapshot_sha256 = excluded.snapshot_sha256",
+                    (root_pubkey_hex, int(snapshot_seq), new_sha),
                 )
                 self._conn.execute("COMMIT")
                 return int(snapshot_seq)
@@ -293,7 +340,77 @@ class SqliteReplayStore:
 
     def close(self) -> None:
         with self._lock:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+
+    def __del__(self) -> None:
+        try:
             self._conn.close()
+        except Exception:
+            pass
+
+
+class SqliteSignedHashChainLedger(SignedHashChainLedger):
+    """Persistent, multi-process-safe Ed25519-signed hash-chain audit ledger backed by SQLite."""
+
+    def __init__(self, store: SqliteReplayStore, signer: EnclaveKeyPair | None = None) -> None:
+        super().__init__(signer=signer)
+        self._store = store
+        self._sync_from_db()
+
+    def _sync_from_db(self) -> None:
+        import json as _json
+
+        with self._store._lock:
+            rows = self._store._conn.execute(
+                "SELECT record_json FROM ledger_entries ORDER BY seq ASC"
+            ).fetchall()
+        self.entries = [_json.loads(r[0]) for r in rows]
+        self.prev_hash = self.entries[-1]["entry_hash"] if self.entries else ("0" * 64)
+
+    def append(self, event: str, payload: dict[str, Any]) -> dict[str, Any]:
+        import json as _json
+
+        with self._store._lock:
+            self._store._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._store._conn.execute(
+                    "SELECT seq, entry_hash FROM ledger_entries ORDER BY seq DESC LIMIT 1"
+                ).fetchone()
+                next_seq = (int(row[0]) + 1) if row is not None else 0
+                prev_hash = str(row[1]) if row is not None else ("0" * 64)
+                body = {
+                    "seq": next_seq,
+                    "ts": round(time.time(), 6),
+                    "event": event,
+                    "prev_hash": prev_hash,
+                    "payload": payload,
+                }
+                entry_hash = sha256_canonical(body)
+                record = {**body, "entry_hash": entry_hash}
+                if self._signer is not None:
+                    record["signer_id"] = self._signer.agent_id
+                    record["signature_ed25519_hex"] = self._signer.sign_canonical({**body, "entry_hash": entry_hash})
+                self._store._conn.execute(
+                    "INSERT INTO ledger_entries (seq, entry_hash, record_json) VALUES (?, ?, ?)",
+                    (next_seq, entry_hash, _json.dumps(record, sort_keys=True, separators=(",", ":"))),
+                )
+                self._store._conn.execute("COMMIT")
+            except Exception:
+                self._store._conn.execute("ROLLBACK")
+                raise
+        if next_seq == len(self.entries):
+            self.entries.append(record)
+            self.prev_hash = entry_hash
+        else:
+            self._sync_from_db()
+        return record
+
+    def verify_chain(self, registry: AgentKeyRegistry | None = None, require_signatures: bool | None = None) -> bool:
+        self._sync_from_db()
+        return super().verify_chain(registry=registry, require_signatures=require_signatures)
 
 
 def _packet_payload_digest(packet: AntPacket[Any]) -> str:
@@ -442,12 +559,13 @@ class AntBus:
             raise ValueError("max_clock_skew_seconds must be in [0, 300].")
         if max_ttl_seconds <= 0 or max_ttl_seconds > MAX_TTL_SECONDS:
             raise ValueError(f"max_ttl_seconds must be in (0, {MAX_TTL_SECONDS}].")
+        store = SqliteReplayStore(db_path)
         return cls(
             registry=registry,
             policy=policy,
             sanitizer_fn=sanitizer_fn,
-            ledger=SignedHashChainLedger(signer=ledger_signer),
-            replay_store=SqliteReplayStore(db_path),
+            ledger=SqliteSignedHashChainLedger(store, signer=ledger_signer),
+            replay_store=store,
             max_clock_skew_seconds=max_clock_skew_seconds,
             max_ttl_seconds=max_ttl_seconds,
         )
@@ -597,9 +715,14 @@ class AntBus:
 
         ver_atts = [a for a in packet.attestations if a.stage == StageName.ORTHOGONALLY_VERIFIED]
         resolved_ver_atts = [a for a in ver_atts if a.eut_state == EutState.RESOLVED]
-        any_verifier_dissent = any(a.eut_state != EutState.RESOLVED for a in ver_atts) or self.replay_store.has_dissent(
-            packet.packet_id, payload_sha256=_packet_payload_digest(packet)
+        payload_digest = _packet_payload_digest(packet)
+        dissent_verifier_ids = {a.signer_id for a in ver_atts if a.eut_state != EutState.RESOLVED}
+        if hasattr(self.replay_store, "dissent_verifiers"):
+            dissent_verifier_ids |= set(self.replay_store.dissent_verifiers(packet.packet_id, payload_sha256=payload_digest))
+        any_verifier_dissent = bool(dissent_verifier_ids) or self.replay_store.has_dissent(
+            packet.packet_id, payload_sha256=payload_digest
         )
+        dissent_count = len(dissent_verifier_ids) if dissent_verifier_ids else (1 if any_verifier_dissent else 0)
         verifier_families = {a.signer_family for a in resolved_ver_atts}
         same_family_verified = any(a.signer_family == canonical_prod_family for a in ver_atts)
         orthogonal_verifiers = {a.signer_id for a in resolved_ver_atts if a.signer_family != canonical_prod_family}
@@ -623,6 +746,7 @@ class AntBus:
             "expired": expired,
             "any_signer_revoked": any_revoked,
             "any_verifier_dissent": any_verifier_dissent,
+            "dissent_count": dissent_count,
             "same_family_verified": same_family_verified,
             "shared_source_overlap": shared_source_overlap,
             "has_evidence_certificate": has_evidence,

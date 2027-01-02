@@ -2,7 +2,7 @@
 
 Zero external MCP framework dependencies: speaks standard JSON-RPC 2.0 over stdio
 (supporting both newline-delimited JSON-RPC and Content-Length framed messages)
-and exposes real `antwire` v0.1.2 verification, Policy DSL, FeedbackCatchGuard,
+and exposes real `antwire` v0.1.5 verification, Policy DSL, FeedbackCatchGuard,
 and interactive Trace Inspector (`ui://antwire/trace-viewer.html`) capabilities.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ from antwire import (  # noqa: E402
 
 APP_URI = "ui://antwire/trace-viewer.html"
 APP_MIME = "text/html;profile=mcp-app"
-SERVER_INFO = {"name": "antwire-gateway", "version": "0.1.2"}
+SERVER_INFO = {"name": "antwire-gateway", "version": "0.1.5"}
 PROTOCOL_VERSION = "2025-03-26"
 
 
@@ -96,7 +96,7 @@ class AntWireMcpRuntime:
         if extra_trace is not None:
             self.last_trace_view = extra_trace
         return {
-            "antwire_version": "0.1.2",
+            "antwire_version": "0.1.5",
             "data_dir": str(self.data_dir),
             "trace_view": self.last_trace_view,
             "gate_events": self._read_recent_gate_events(25),
@@ -176,10 +176,13 @@ class AntWireMcpRuntime:
                 except json.JSONDecodeError:
                     pass
 
+        unpinned_registry_warning = bool(identities_path and not pinned_root_hex)
         trace_view = {
             "mode": "trace_audit",
             "source": source_label,
             "verified": ok,
+            "root_pinned": bool(pinned_root_hex) if identities_path else None,
+            "unpinned_root_warning": unpinned_registry_warning,
             "ed25519_checked": bool(pubkey_hex or reg),
             "head_anchored": bool(expected_head),
             "span_count": count,
@@ -188,10 +191,18 @@ class AntWireMcpRuntime:
             "spans": spans[:200],
         }
         payload = self.dashboard_payload(extra_trace=trace_view)
-        status_tag = "VERIFIED" if ok else "FAILED"
+        if ok and unpinned_registry_warning:
+            status_tag = "VERIFIED_UNPINNED_ROOT_WARNING"
+        else:
+            status_tag = "VERIFIED" if ok else "FAILED"
+        warn_suffix = (
+            " [WARNING: caller-supplied identities.json was NOT pinned; set ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX]"
+            if unpinned_registry_warning
+            else ""
+        )
         text = (
             f"[AntWire Trace {status_tag}] source={source_label} spans={count} "
-            f"ed25519_checked={trace_view['ed25519_checked']} head_anchored={trace_view['head_anchored']} :: {msg}"
+            f"ed25519_checked={trace_view['ed25519_checked']} head_anchored={trace_view['head_anchored']} :: {msg}{warn_suffix}"
         )
         return {"content": [{"type": "text", "text": text}], "structuredContent": payload}
 
