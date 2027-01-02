@@ -216,6 +216,11 @@ class AgentKeyRegistry:
             raise ValueError("Provide either root_authority or both root_issuer_id and root_pubkey_hex.")
         self._identities: dict[str, AgentIdentity] = {}
         self._revoked: set[str] = set()
+        self._snapshot_seq: int = 0
+
+    @property
+    def snapshot_seq(self) -> int:
+        return self._snapshot_seq
 
     @classmethod
     def from_root_pubkey_hex(cls, root_issuer_id: str, root_pubkey_hex: str) -> "AgentKeyRegistry":
@@ -223,10 +228,10 @@ class AgentKeyRegistry:
         return cls(root_issuer_id=root_issuer_id, root_pubkey_hex=root_pubkey_hex)
 
     def export_identities_json(self, root_authority: RootAuthority | None = None) -> str:
-        """Exports the entire Root-CA signed registry bundle (identities + revocation list) for remote hosts.
+        """Exports the entire Root-CA signed registry bundle (identities + revocation list + monotonic snapshot_seq).
 
-        Signs the canonical body (including `revoked`) with the Root CA Ed25519 key so an untrusted
-        intermediary cannot silently delete entries from `revoked` in `identities.json`.
+        Signs the canonical body (including `revoked` and `snapshot_seq`) with the Root CA Ed25519 key so an untrusted
+        intermediary cannot silently delete revocations or roll back to an older pre-revocation snapshot.
         """
         signer = root_authority or self._root_authority
         if signer is None:
@@ -237,6 +242,7 @@ class AgentKeyRegistry:
             raise ValueError("Provided RootAuthority does not match this registry's root key.")
         body = {
             "registry_version": 2,
+            "snapshot_seq": self._snapshot_seq,
             "root_issuer_id": self._root_issuer_id,
             "root_pubkey_hex": self._root_pubkey.public_bytes(
                 encoding=serialization.Encoding.Raw,
@@ -254,12 +260,21 @@ class AgentKeyRegistry:
         raw_or_path: str | Path,
         *,
         expected_root_pubkey_hex: str | None = None,
+        allow_unpinned_root: bool = False,
+        min_snapshot_seq: int = 0,
+        replay_store: Any | None = None,
         require_signed_registry: bool = True,
     ) -> "AgentKeyRegistry":
         text = Path(raw_or_path).read_text(encoding="utf-8") if isinstance(raw_or_path, Path) or (isinstance(raw_or_path, str) and not raw_or_path.lstrip().startswith("{")) else raw_or_path
         d = json.loads(text)
         root_pub_hex = str(d["root_pubkey_hex"]).strip()
-        if expected_root_pubkey_hex is not None and root_pub_hex.lower() != expected_root_pubkey_hex.strip().lower():
+        if expected_root_pubkey_hex is None:
+            if not allow_unpinned_root:
+                raise ValueError(
+                    "expected_root_pubkey_hex is required to pin the trusted Root CA "
+                    "(pass allow_unpinned_root=True only for untrusted inspection/tests)."
+                )
+        elif root_pub_hex.lower() != expected_root_pubkey_hex.strip().lower():
             raise ValueError("Registry root_pubkey_hex does not match pinned expected_root_pubkey_hex.")
         reg = cls.from_root_pubkey_hex(d["root_issuer_id"], root_pub_hex)
         if require_signed_registry:
@@ -271,10 +286,22 @@ class AgentKeyRegistry:
                 reg._root_pubkey.verify(bytes.fromhex(str(sig_hex)), canonical_json_bytes(body))
             except (ValueError, InvalidSignature) as exc:
                 raise ValueError("Invalid Root-CA registry signature (possible identities/revoked tampering).") from exc
+        snap_seq = int(d.get("snapshot_seq", 0))
+        if snap_seq < int(min_snapshot_seq):
+            raise ValueError(
+                f"Registry snapshot rollback detected: snapshot_seq={snap_seq} < min_snapshot_seq={min_snapshot_seq}."
+            )
+        if replay_store is not None and hasattr(replay_store, "check_and_advance_registry_seq"):
+            prev_min = replay_store.check_and_advance_registry_seq(root_pub_hex.lower(), snap_seq)
+            if prev_min is None:
+                raise ValueError(
+                    f"Registry snapshot rollback detected in persistent store: snapshot_seq={snap_seq} is older than previously seen snapshot."
+                )
         for item in d["identities"]:
             reg.register(AgentIdentity.from_dict(item))
         for aid in d.get("revoked", ()):
             reg.revoke(aid)
+        reg._snapshot_seq = snap_seq
         return reg
 
     def _verify_root_cert(self, identity: AgentIdentity) -> bool:
@@ -295,12 +322,15 @@ class AgentKeyRegistry:
         if not self._verify_root_cert(identity):
             raise ValueError(f"Rejected unattested or forged AgentIdentity for {identity.agent_id}")
         self._identities[identity.agent_id] = identity
+        self._snapshot_seq += 1
 
     def get(self, agent_id: str) -> AgentIdentity | None:
         return self._identities.get(agent_id)
 
     def revoke(self, agent_id: str) -> None:
-        self._revoked.add(agent_id)
+        if agent_id not in self._revoked:
+            self._revoked.add(agent_id)
+            self._snapshot_seq += 1
 
     def is_revoked(self, agent_id: str) -> bool:
         return agent_id in self._revoked

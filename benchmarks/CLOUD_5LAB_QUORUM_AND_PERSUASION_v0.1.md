@@ -21,6 +21,7 @@ Extends the exact `N = 40` natural corpus (`24` truly clean / `16` truly buggy P
 | `Lab 5a — NVIDIA` (`nemotron-3.5-super-vl-120b`, NIM `\$0.00`) | `45.0%` | `18.8% (3/16)` | `79.2%` | `51.0%` | `+0.0255` |
 | `Lab 5b — NVIDIA` (`nemotron-3-ultra-550b`, NIM `\$0.00`) | `52.5%` | `18.8% (3/16)` | `66.7%` | `57.3%` | `+0.1600` |
 | `2-of-2 NIM Free` (`Alibaba Qwen4 AND NVIDIA 550B`, `\$0.00`) | `52.5%` | **`0.0% (0/16)`** | `79.2%` | `60.4%` | `+0.3086` |
+| `2-of-3 NIM Free` (`Alibaba Qwen4 + NVIDIA 120B + NVIDIA 550B`, `\$0.00`) | `52.5%` | `18.8% (3/16)` | `66.7%` | `57.3%` | `+0.1600` |
 | `2-of-3 Hybrid Low-Cost` (`Google + Alibaba + NVIDIA 550B`) | `70.0%` | `6.2% (1/16)` | `45.8%` | `74.0%` | `+0.4922` |
 | **`3-of-5` 5-Lab Super-Quorum** (`GOAAN`) | **`70.0%`** | **`0.0% (0/16)`** | `50.0%` | **`75.0%`** | **`+0.5345`** |
 | `4-of-5` 5-Lab High-Safety (`GOAAN`) | `55.0%` | `0.0% (0/16)` | `75.0%` | `62.5%` | `+0.3430` |

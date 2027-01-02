@@ -325,8 +325,11 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
             self.gate.save_key(wd / "gate.key.json")
             (wd / "identities.json").write_text(self.reg.export_identities_json(), encoding="utf-8")
 
-            # Remote Gate process loads ONLY public identities.json (ZERO Root CA private key!)
-            remote_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json")
+            # Remote Gate process loads ONLY public identities.json with pinned Root CA pubkey (ZERO Root CA private key!)
+            remote_reg = AgentKeyRegistry.load_identities_json(
+                wd / "identities.json",
+                expected_root_pubkey_hex=self.root.public_hex(),
+            )
             prod_loaded = EnclaveKeyPair.load_key(wd / "prod.key.json")
             vb_loaded = EnclaveKeyPair.load_key(wd / "vb.key.json")
             gate_loaded = EnclaveKeyPair.load_key(wd / "gate.key.json")
@@ -508,22 +511,97 @@ class TestSecurityInvariantsAndProbes(unittest.TestCase):
         tampered = json.loads(exported)
         tampered["revoked"] = []
         with self.assertRaises(ValueError):
-            AgentKeyRegistry.load_identities_json(json.dumps(tampered))
+            AgentKeyRegistry.load_identities_json(
+                json.dumps(tampered),
+                expected_root_pubkey_hex=self.root.public_hex(),
+            )
 
         # Attacker strips the registry signature completely -> MUST raise ValueError!
         unsigned = json.loads(exported)
         unsigned.pop("registry_signature_ed25519_hex", None)
         with self.assertRaises(ValueError):
-            AgentKeyRegistry.load_identities_json(json.dumps(unsigned))
+            AgentKeyRegistry.load_identities_json(
+                json.dumps(unsigned),
+                expected_root_pubkey_hex=self.root.public_hex(),
+            )
 
-    def test_v013_version_and_feedback_catch_hash_mode_contract(self) -> None:
-        """v0.1.3: Version synced and SKILL.md `hash_mode` parameter supported on FeedbackCatchGuard."""
+    def test_v014_version_and_feedback_catch_hash_mode_contract(self) -> None:
+        """v0.1.4: Version synced and SKILL.md `hash_mode` parameter supported on FeedbackCatchGuard."""
         import antwire
         from antwire import FeedbackCatchGuard
 
-        self.assertEqual(antwire.__version__, "0.1.3")
+        self.assertEqual(antwire.__version__, "0.1.4")
         g = FeedbackCatchGuard(max_duplicate_repeats=2, max_attempts_per_family=3, hash_mode="ast")
         self.assertEqual(g.hash_mode, "ast")
+
+    def test_v014_load_identities_json_requires_root_pin_by_default(self) -> None:
+        """v0.1.4: Loading identities.json without expected_root_pubkey_hex MUST fail closed by default."""
+        exported = self.reg.export_identities_json()
+        # Missing pin fails closed
+        with self.assertRaises(ValueError):
+            AgentKeyRegistry.load_identities_json(exported)
+        # Rogue Root CA bundle fails when real Root CA is pinned
+        rogue_root = RootAuthority.generate("rogue_ca")
+        rogue_reg = AgentKeyRegistry(rogue_root)
+        rogue_kp = EnclaveKeyPair.generate("rogue_ver", role="VERIFIER", model_family="rogue_fam")
+        rogue_reg.register(rogue_root.issue_identity(rogue_kp))
+        rogue_exported = rogue_reg.export_identities_json()
+        with self.assertRaises(ValueError):
+            AgentKeyRegistry.load_identities_json(rogue_exported, expected_root_pubkey_hex=self.root.public_hex())
+        # Explicit opt-in allow_unpinned_root=True works for inspection tools
+        unpinned = AgentKeyRegistry.load_identities_json(exported, allow_unpinned_root=True)
+        self.assertEqual(unpinned.snapshot_seq, self.reg.snapshot_seq)
+
+    def test_v014_registry_snapshot_rollback_rejected_across_restarts(self) -> None:
+        """v0.1.4: Stale pre-revocation signed identities.json snapshot MUST be rejected by min_snapshot_seq and SqliteReplayStore."""
+        snap_before_revoke = self.reg.export_identities_json()
+        seq_before = self.reg.snapshot_seq
+
+        self.reg.revoke(self.vb.agent_id)
+        snap_after_revoke = self.reg.export_identities_json()
+        seq_after = self.reg.snapshot_seq
+        self.assertGreater(seq_after, seq_before)
+
+        # (1) Direct min_snapshot_seq check blocks stale pre-revocation snapshot
+        with self.assertRaises(ValueError):
+            AgentKeyRegistry.load_identities_json(
+                snap_before_revoke,
+                expected_root_pubkey_hex=self.root.public_hex(),
+                min_snapshot_seq=seq_after,
+            )
+
+        # (2) Persistent SqliteReplayStore remembers high-water mark even across process restart
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "registry_hwm.db"
+            s1 = SqliteReplayStore(db)
+            try:
+                loaded_fresh = AgentKeyRegistry.load_identities_json(
+                    snap_after_revoke,
+                    expected_root_pubkey_hex=self.root.public_hex(),
+                    replay_store=s1,
+                )
+                self.assertTrue(loaded_fresh.is_revoked(self.vb.agent_id))
+            finally:
+                s1.close()
+
+            # Fresh restarted store connection MUST still reject the stale signed pre-revocation snapshot!
+            s2 = SqliteReplayStore(db)
+            try:
+                with self.assertRaises(ValueError):
+                    AgentKeyRegistry.load_identities_json(
+                        snap_before_revoke,
+                        expected_root_pubkey_hex=self.root.public_hex(),
+                        replay_store=s2,
+                    )
+                # Re-loading the current snapshot_seq == seq_after remains idempotent
+                reloaded = AgentKeyRegistry.load_identities_json(
+                    snap_after_revoke,
+                    expected_root_pubkey_hex=self.root.public_hex(),
+                    replay_store=s2,
+                )
+                self.assertEqual(reloaded.snapshot_seq, seq_after)
+            finally:
+                s2.close()
 
 
 if __name__ == "__main__":

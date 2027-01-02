@@ -78,6 +78,7 @@ class InMemoryReplayStore:
         self._dissents: set[str] = set()
         self._payload_dissents: set[str] = set()
         self._actions: set[tuple[str, str]] = set()
+        self._registry_seqs: dict[str, int] = {}
 
     def contains(self, packet_id: str) -> bool:
         with self._lock:
@@ -124,6 +125,14 @@ class InMemoryReplayStore:
         with self._lock:
             self._actions.discard((packet_id, action))
 
+    def check_and_advance_registry_seq(self, root_pubkey_hex: str, snapshot_seq: int) -> int | None:
+        with self._lock:
+            cur = self._registry_seqs.get(root_pubkey_hex, 0)
+            if snapshot_seq < cur:
+                return None
+            self._registry_seqs[root_pubkey_hex] = snapshot_seq
+            return snapshot_seq
+
 
 class SqliteReplayStore:
     """Zero-dependency atomic SQLite replay, dissent, and one-shot action store surviving restarts & multi-Gate races."""
@@ -153,6 +162,10 @@ class SqliteReplayStore:
                     "CREATE TABLE IF NOT EXISTS authorized_actions ("
                     "packet_id TEXT NOT NULL, action TEXT NOT NULL, authorized_at REAL NOT NULL, "
                     "PRIMARY KEY (packet_id, action))"
+                )
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS registry_snapshots ("
+                    "root_pubkey_hex TEXT PRIMARY KEY, min_seq INTEGER NOT NULL)"
                 )
                 break
             except sqlite3.OperationalError:
@@ -249,6 +262,31 @@ class SqliteReplayStore:
                     (packet_id, action),
                 )
                 self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    def check_and_advance_registry_seq(self, root_pubkey_hex: str, snapshot_seq: int) -> int | None:
+        """Persistently enforces monotonic registry `snapshot_seq` per Root CA (blocks pre-revocation rollback)."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "SELECT min_seq FROM registry_snapshots WHERE root_pubkey_hex = ?",
+                    (root_pubkey_hex,),
+                )
+                row = cur.fetchone()
+                prev = int(row[0]) if row is not None else 0
+                if snapshot_seq < prev:
+                    self._conn.execute("ROLLBACK")
+                    return None
+                self._conn.execute(
+                    "INSERT INTO registry_snapshots (root_pubkey_hex, min_seq) VALUES (?, ?) "
+                    "ON CONFLICT(root_pubkey_hex) DO UPDATE SET min_seq = excluded.min_seq",
+                    (root_pubkey_hex, int(snapshot_seq)),
+                )
+                self._conn.execute("COMMIT")
+                return int(snapshot_seq)
             except Exception:
                 self._conn.execute("ROLLBACK")
                 raise

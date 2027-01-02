@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "antwire"
-version = "0.1.3"
+version = "0.1.4"
 description = "AntWire: Epistemic Wire Protocol & Total Policy DSL — Root-CA attested Ed25519, E2E X25519/AES-256-GCM, cross-family & source independence, stagnation guard, and EU AI Act traceability for multi-model AI."
 readme = "README.md"
 license = "Apache-2.0"

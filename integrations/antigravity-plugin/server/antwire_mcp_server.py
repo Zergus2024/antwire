@@ -151,7 +151,16 @@ class AntWireMcpRuntime:
         else:
             raise ValueError("Provide either `trace_path` or `trace_jsonl`.")
 
-        reg = AgentKeyRegistry.load_identities_json(Path(str(identities_path))) if identities_path else None
+        pinned_root_hex = os.environ.get("ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX", "").strip().lower()
+        reg = (
+            AgentKeyRegistry.load_identities_json(
+                Path(str(identities_path)),
+                expected_root_pubkey_hex=pinned_root_hex or None,
+                allow_unpinned_root=not bool(pinned_root_hex),
+            )
+            if identities_path
+            else None
+        )
         ok, msg, count = verify_jsonl_trace(
             raw_jsonl,
             registry=reg,
@@ -245,7 +254,11 @@ class AntWireMcpRuntime:
                     f"does not match server-pinned ANTWIRE_TRUSTED_ROOT_PUBKEY_HEX {pinned_root_hex[:16]}..."
                 )
             else:
-                reg = AgentKeyRegistry.load_identities_json(raw_ident)
+                reg = AgentKeyRegistry.load_identities_json(
+                    raw_ident,
+                    expected_root_pubkey_hex=pinned_root_hex or None,
+                    allow_unpinned_root=not bool(pinned_root_hex),
+                )
                 bus = AntBus(reg)
                 try:
                     bus.verify_attestation_chain(pkt)

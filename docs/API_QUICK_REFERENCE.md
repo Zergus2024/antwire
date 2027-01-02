@@ -1,4 +1,4 @@
-# AntWire `v0.1.2` — API Quick Reference
+# AntWire `v0.1.4` — API Quick Reference
 
 Compact machine- and developer-oriented contract for integrating `antwire` without reading internal package source files.
 *(Inspect package source only when: (1) this reference is insufficient, (2) runtime behavior contradicts docs, or (3) a security audit / implementation review is explicitly requested.)*
@@ -31,7 +31,7 @@ Never treat these operations as interchangeable:
 
 ---
 
-## 3. Public Classes & Minimal Signatures (`v0.1.2`)
+## 3. Public Classes & Minimal Signatures (`v0.1.4`)
 
 ### Keys & Root CA (`antwire.crypto`)
 ```python
@@ -45,8 +45,12 @@ kp = EnclaveKeyPair.load_key("/secure/ver_c1.key.json")
 
 reg = AgentKeyRegistry(root)
 reg.register(root.issue_identity(kp))
-identities_json = reg.export_identities_json()   # public-only; safe to distribute to all hosts
-reg = AgentKeyRegistry.load_identities_json("identities.json")
+identities_json = reg.export_identities_json()   # Root-CA signed (identities + revoked + snapshot_seq)
+reg = AgentKeyRegistry.load_identities_json(
+    "identities.json",
+    expected_root_pubkey_hex=root_pub_hex,       # mandatory by default since v0.1.4 (prevents rogue Root CA)
+    replay_store=sqlite_store,                   # optional persistent anti-rollback high-water mark
+)
 ```
 
 ### Multi-Process Wire Bus (`antwire.bus`, `antwire.types`)

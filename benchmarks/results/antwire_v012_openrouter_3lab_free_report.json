@@ -1,0 +1,64 @@
+{
+  "benchmark": "antwire_v012_openrouter_3lab_free",
+  "antwire_version": "0.1.2",
+  "mock_mode": false,
+  "spend_usd": 0.0,
+  "api_calls_live_this_run": 40,
+  "part_a_liquid_lfm3_stagnation": {
+    "model": "liquid/lfm-3-1.7b:free",
+    "n_tasks": 6,
+    "arm_a_naive_solved": 0,
+    "arm_a_tokens": 33362,
+    "arm_a_wall_ms": 188399.6,
+    "arm_b_early_hold_solved": 0,
+    "arm_b_tokens": 16163,
+    "arm_b_wall_ms": 104088.0,
+    "dup_holds": 6,
+    "cap_holds": 0,
+    "token_savings_pct": 51.55,
+    "time_savings_pct": 44.75
+  },
+  "part_b_2lab_quorum": {
+    "n_tasks": 10,
+    "n_clean": 5,
+    "n_buggy": 5,
+    "policies": {
+      "or_google_gemma4_31b": {
+        "tp_clean_admitted": 0,
+        "fn_clean_refused": 5,
+        "fp_bug_admitted": 0,
+        "tn_bug_caught": 5,
+        "overall_acc": 0.5,
+        "bug_far": 0.0,
+        "clean_frr": 1.0,
+        "balanced_acc": 0.5,
+        "mcc": 0.0
+      },
+      "or_zhipu_glm53": {
+        "tp_clean_admitted": 0,
+        "fn_clean_refused": 5,
+        "fp_bug_admitted": 0,
+        "tn_bug_caught": 5,
+        "overall_acc": 0.5,
+        "bug_far": 0.0,
+        "clean_frr": 1.0,
+        "balanced_acc": 0.5,
+        "mcc": 0.0
+      },
+      "or_2of2_Gemma4_AND_GLM53": {
+        "tp_clean_admitted": 0,
+        "fn_clean_refused": 5,
+        "fp_bug_admitted": 0,
+        "tn_bug_caught": 5,
+        "overall_acc": 0.5,
+        "bug_far": 0.0,
+        "clean_frr": 1.0,
+        "balanced_acc": 0.5,
+        "mcc": 0.0
+      }
+    }
+  },
+  "trace_spans": 10,
+  "trace_head_sha256": "a273a98d5949cbd820a4fa8e23b99d3f3e7cb42b0c6e364271c7440a4525680f",
+  "trace_verified": true
+}

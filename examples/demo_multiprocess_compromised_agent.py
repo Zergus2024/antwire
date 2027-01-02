@@ -84,8 +84,13 @@ def _run_role(role: str, workdir: Path, in_file: Path | None, out_file: Path, ex
 
 
 def _worker_main(role: str, workdir: Path, in_path: str, out_path: Path, extra: str) -> int:
-    reg = AgentKeyRegistry.load_identities_json(workdir / "identities.json")
+    root_pub_hex = (workdir / "root.pub.hex").read_text(encoding="utf-8").strip()
     store = SqliteReplayStore(workdir / "replay.db")
+    reg = AgentKeyRegistry.load_identities_json(
+        workdir / "identities.json",
+        expected_root_pubkey_hex=root_pub_hex,
+        replay_store=store,
+    )
     bus = AntBus(reg, replay_store=store)
     try:
         if role == "producer":
@@ -160,6 +165,7 @@ def main() -> int:
             kp.save_key(wd / f"{name}.key.json")
             reg.register(root.issue_identity(kp))
         (wd / "identities.json").write_text(reg.export_identities_json(), encoding="utf-8")
+        (wd / "root.pub.hex").write_text(root.public_hex(), encoding="utf-8")
         gate_pub_hex = EnclaveKeyPair.load_key(wd / "gate.key.json").ed25519_public_bytes().hex()
 
         # [0] Honest 4-process flow

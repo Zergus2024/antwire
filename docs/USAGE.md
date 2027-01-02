@@ -1,6 +1,6 @@
 # AntWire — Practical Usage Guide (`docs/USAGE.md`)
 
-> **Version note:** Standalone `FeedbackCatchGuard` and in-process `AntBus` work from `v0.1.1`. Cross-process wire serialization (`AntPacket.to_json()` / `from_json()`), key persistence (`save_key()` / `load_key()`), atomic `SqliteReplayStore` dissent tracking, and `--expected-head` ship in **`v0.1.2+`** (currently on `main`).
+> **Version note:** Standalone `FeedbackCatchGuard` and in-process `AntBus` work from `v0.1.1`. Cross-process wire serialization (`AntPacket.to_json()` / `from_json()`), key persistence (`save_key()` / `load_key()`), atomic `SqliteReplayStore` dissent tracking, and `--expected-head` shipped in `v0.1.2`. Root-CA signed registries, payload-hash dissent, and one-shot `authorize_action()` shipped in `v0.1.3`. Mandatory Root CA pinning (`expected_root_pubkey_hex`) and monotonic `snapshot_seq` anti-rollback ship in **`v0.1.4`**.
 >
 > **When to use AntWire (and when NOT to):**
 > - **Use `FeedbackCatchGuard` standalone (5 lines, zero crypto)** if you only want to stop an agent from burning tokens on identical/oscillating failed retries.
@@ -85,12 +85,13 @@ with tempfile.TemporaryDirectory() as tmp:
         kp.save_key(wd / f"{aid}.key.json")
         admin_reg.register(root.issue_identity(kp))
 
-    # Distribute ONLY this public bundle (NO private keys inside!) to all services:
+    # Distribute ONLY this Root-CA signed public bundle + pinned Root CA pubkey (NO private keys!) to all services:
     (wd / "identities.json").write_text(admin_reg.export_identities_json(), encoding="utf-8")
+    root_pub_hex = root.public_hex()
     gate_pub_hex = EnclaveKeyPair.load_key(wd / "policy_gate.key.json").ed25519_public_bytes().hex()
 
     # --- Step B: Process 1 (Producer — holds ONLY worker_a.key.json) ---
-    prod_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json")
+    prod_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json", expected_root_pubkey_hex=root_pub_hex)
     prod_key = EnclaveKeyPair.load_key(wd / "worker_a.key.json")
     wire_untrusted = AntBus(prod_reg).create_packet(
         packet_id="job-001",
@@ -101,14 +102,18 @@ with tempfile.TemporaryDirectory() as tmp:
     ).to_json()
 
     # --- Step C: Process 2 (Sanitizer — holds ONLY san_1.key.json) ---
-    san_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json")
+    san_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json", expected_root_pubkey_hex=root_pub_hex)
     san_key = EnclaveKeyPair.load_key(wd / "san_1.key.json")
     wire_sanitized = AntBus(san_reg).sanitize(AntPacket.from_json(wire_untrusted), san_key).to_json()
 
     # --- Step D: Process 3 (Verifier — holds ONLY verifier_b.key.json + shared replay store) ---
-    ver_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json")
-    ver_key = EnclaveKeyPair.load_key(wd / "verifier_b.key.json")
     ver_store = SqliteReplayStore(replay_db)
+    ver_reg = AgentKeyRegistry.load_identities_json(
+        wd / "identities.json",
+        expected_root_pubkey_hex=root_pub_hex,
+        replay_store=ver_store,
+    )
+    ver_key = EnclaveKeyPair.load_key(wd / "verifier_b.key.json")
     try:
         cert = EvidenceCertificate(
             method="isolated_sandbox_exec",
@@ -126,9 +131,13 @@ with tempfile.TemporaryDirectory() as tmp:
         ver_store.close()
 
     # --- Step E: Process 4 (Policy Gate — holds ONLY policy_gate.key.json + shared replay store) ---
-    gate_reg = AgentKeyRegistry.load_identities_json(wd / "identities.json")
-    gate_key = EnclaveKeyPair.load_key(wd / "policy_gate.key.json")
     gate_store = SqliteReplayStore(replay_db)
+    gate_reg = AgentKeyRegistry.load_identities_json(
+        wd / "identities.json",
+        expected_root_pubkey_hex=root_pub_hex,
+        replay_store=gate_store,
+    )
+    gate_key = EnclaveKeyPair.load_key(wd / "policy_gate.key.json")
     try:
         gate_bus = AntBus(gate_reg, replay_store=gate_store)
         admitted = gate_bus.admit(AntPacket.from_json(wire_verified), gate_signer=gate_key)
@@ -180,7 +189,9 @@ python examples/demo_multiprocess_compromised_agent.py
 |---|---|---|
 | Post-verification payload tampering (TOCTOU) | **Yes** (Ed25519 over canonical core digest) | Separate OS processes / isolated keys |
 | Same-family self-verification | **Yes** (Root-CA bound `model_family`) | Root CA assigns honest `model_family` labels |
-| Concurrent replay & rejection-shopping across restarts | **Yes** (atomic `SqliteReplayStore`) | **Deployment requirement (not enforced across disconnected stores):** Verifiers & Gates must share one `SqliteReplayStore` or deliver verdicts directly via `gate_bus.record_verified_packet()` |
+| Concurrent replay & rejection-shopping across restarts | **Yes** (atomic `SqliteReplayStore`, exact canonical payload-hash dissent) | **Exact-match & shared-store scope:** Verifiers & Gates must share one `SqliteReplayStore` (or deliver verdicts via `record_verified_packet()`). Payload-hash dissent blocks *exact* canonical payload re-submission under a new `packet_id` (not semantic rewrites, extra whitespace/fields, or fresh random E2E ciphertexts). |
+| One-shot `authorize_action()` (`ACT_IRREVERSIBLE`) | **Yes** (`authorized_actions(packet_id, action)` in SQLite) | **Per-packet & shared-store scope:** Prevents re-authorizing the same `(packet_id, action)` on any Gate sharing that `SqliteReplayStore`. Does not deduplicate a brand-new verified packet with a new `packet_id` or across disconnected Gate DBs — pair with downstream idempotency keys where needed. |
+| Root CA identity, revocation & snapshot anti-rollback | **Yes** (`expected_root_pubkey_hex` required by default + signed monotonic `snapshot_seq`) | Pass `replay_store=store` (or `min_snapshot_seq`) to `load_identities_json()` so a host cannot be rolled back to an older signed pre-revocation snapshot. Does not bundle online CRL/OCSP push across hosts. |
 | Trailing-span truncation of `trace.jsonl` | **Yes** (`--expected-head`) | Operator anchors head hash externally (CI/WORM/S3 Object Lock) |
 | Arbitrary paraphrased semantic prompt injection | **No** | Built-in sanitizer is a deterministic obfuscation pre-filter only |
 | Verifying untrusted code safely | **External OS sandbox required** | A same-UID subprocess is NOT a sufficient boundary against `/proc`/filesystem scanning; run untrusted code in a separate OS user, container (`--network=none`), or microVM with **no access to agent key files** |
